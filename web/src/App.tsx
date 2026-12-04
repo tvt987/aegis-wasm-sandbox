@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_TENANTS,
   buildDefaultFleetState,
@@ -6,7 +6,8 @@ import {
   executeSandbox,
   runColdStartBenchmark,
 } from './engine/sandboxEngine';
-import type { Locale, TabId } from './engine/types';
+import { resolveStudioShortcut } from './engine/wave9Runtime';
+import type { CameraPreset, Locale, TabId } from './engine/types';
 import { TRANSLATIONS } from './i18n/translations';
 
 const TabVaultOverview = lazy(() => import('./components/TabVaultOverview'));
@@ -33,8 +34,36 @@ export default function App() {
   const [requestedCapabilities, setRequestedCapabilities] = useState<string[]>([
     ...DEFAULT_TENANTS[0].defaultCapabilities,
   ]);
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('vault');
+  const [orbitPaused, setOrbitPaused] = useState<boolean>(false);
+  const [cameraResetToken, setCameraResetToken] = useState<number>(0);
+  const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
 
   const t = TRANSLATIONS[locale];
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const action = resolveStudioShortcut(e);
+      if (!action) return;
+      if (action.type === 'tab') {
+        setActiveTab(TAB_ORDER[action.index]);
+      } else if (action.type === 'togglePause') {
+        e.preventDefault();
+        setOrbitPaused((prev) => !prev);
+      } else if (action.type === 'resetCamera') {
+        setCameraPreset('vault');
+        setCameraResetToken((prev) => prev + 1);
+      } else if (action.type === 'toggleLang') {
+        setLocale((prev) => (prev === 'en' ? 'vi' : 'en'));
+      } else if (action.type === 'toggleHelp') {
+        setShortcutsOpen((prev) => !prev);
+      } else if (action.type === 'closeHelp') {
+        setShortcutsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const fleet = useMemo(() => buildDefaultFleetState(scenario), [scenario]);
 
@@ -134,6 +163,16 @@ export default function App() {
           <div className="header-controls">
             <span className="spec-pill">{t.wasiBadge}</span>
             <span className="policy-pill">{t.porcelainTag}</span>
+            <button
+              type="button"
+              className={`shortcut-trigger ${shortcutsOpen ? 'active' : ''}`}
+              onClick={() => setShortcutsOpen((prev) => !prev)}
+              aria-expanded={shortcutsOpen}
+              aria-label={t.shortcuts.title}
+              title="?"
+            >
+              {t.shortcuts.triggerLabel}
+            </button>
             <div className="locale-toggle" role="group" aria-label="Language switch">
               <button
                 type="button"
@@ -209,6 +248,11 @@ export default function App() {
               fleet={fleet}
               selectedTenantId={selectedTenantId}
               scenario={scenario}
+              cameraPreset={cameraPreset}
+              orbitPaused={orbitPaused}
+              cameraResetToken={cameraResetToken}
+              onCameraPresetChange={setCameraPreset}
+              onToggleOrbitPaused={() => setOrbitPaused((prev) => !prev)}
               onSelectTenant={handleSelectTenant}
               onSelectScenario={handleSelectScenario}
               t={t}
@@ -265,6 +309,43 @@ export default function App() {
       </main>
 
       <footer className="app-footer">{t.footerNote}</footer>
+
+      {shortcutsOpen && (
+        <aside className="shortcut-popover" role="dialog" aria-label={t.shortcuts.title}>
+          <div className="shortcut-popover-head">
+            <span className="shortcut-popover-title">{t.shortcuts.title}</span>
+            <button
+              type="button"
+              className="shortcut-close-btn"
+              onClick={() => setShortcutsOpen(false)}
+            >
+              {t.shortcuts.closeLabel}
+            </button>
+          </div>
+          <div className="shortcut-list">
+            <div className="shortcut-row">
+              <span>{t.shortcuts.tabsDesc}</span>
+              <kbd className="kbd-chip">1-4</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{t.shortcuts.spaceDesc}</span>
+              <kbd className="kbd-chip">Space</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{t.shortcuts.resetDesc}</span>
+              <kbd className="kbd-chip">R</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{t.shortcuts.langDesc}</span>
+              <kbd className="kbd-chip">L</kbd>
+            </div>
+            <div className="shortcut-row">
+              <span>{t.shortcuts.helpDesc}</span>
+              <kbd className="kbd-chip">?</kbd>
+            </div>
+          </div>
+        </aside>
+      )}
     </div>
   );
 }

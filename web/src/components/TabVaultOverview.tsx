@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useRef } from 'react';
 import type { CameraPreset, FleetVaultRuntimeState } from '../engine/types';
 import type { Translations } from '../i18n/translations';
 
@@ -8,6 +8,11 @@ interface TabVaultOverviewProps {
   fleet: FleetVaultRuntimeState[];
   selectedTenantId: string;
   scenario: 'normal' | 'rogue-loop' | 'oob-escape';
+  cameraPreset: CameraPreset;
+  orbitPaused: boolean;
+  cameraResetToken: number;
+  onCameraPresetChange: (preset: CameraPreset) => void;
+  onToggleOrbitPaused: () => void;
   onSelectTenant: (tenantId: string) => void;
   onSelectScenario: (scenario: 'normal' | 'rogue-loop' | 'oob-escape') => void;
   t: Translations;
@@ -17,12 +22,16 @@ export default function TabVaultOverview({
   fleet,
   selectedTenantId,
   scenario,
+  cameraPreset,
+  orbitPaused,
+  cameraResetToken,
+  onCameraPresetChange,
+  onToggleOrbitPaused,
   onSelectTenant,
   onSelectScenario,
   t,
 }: TabVaultOverviewProps) {
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('vault');
-  const [orbitPaused, setOrbitPaused] = useState(false);
+  const fpsPillRef = useRef<HTMLSpanElement | null>(null);
 
   const selected =
     fleet.find((f) => f.descriptor.tenantId === selectedTenantId) ?? fleet[0];
@@ -45,31 +54,35 @@ export default function TabVaultOverview({
             <button
               type="button"
               className={`btn btn-mono ${cameraPreset === 'vault' ? 'active' : ''}`}
-              onClick={() => setCameraPreset('vault')}
+              onClick={() => onCameraPresetChange('vault')}
             >
               {t.vault.cameraVault}
             </button>
             <button
               type="button"
               className={`btn btn-mono ${cameraPreset === 'tenant' ? 'active' : ''}`}
-              onClick={() => setCameraPreset('tenant')}
+              onClick={() => onCameraPresetChange('tenant')}
             >
               {t.vault.cameraTenant}
             </button>
             <button
               type="button"
               className={`btn btn-mono ${cameraPreset === 'topdown' ? 'active' : ''}`}
-              onClick={() => setCameraPreset('topdown')}
+              onClick={() => onCameraPresetChange('topdown')}
             >
               {t.vault.cameraTopDown}
             </button>
             <button
               type="button"
               className="btn btn-mono"
-              onClick={() => setOrbitPaused((prev) => !prev)}
+              onClick={onToggleOrbitPaused}
+              title="Space"
             >
               {orbitPaused ? t.vault.orbitResume : t.vault.orbitPause}
             </button>
+            <span ref={fpsPillRef} className="status-badge cobalt fps-telemetry-pill" aria-label="Live Frame Rate">
+              60 FPS | 16.7ms
+            </span>
           </div>
         </div>
 
@@ -86,6 +99,8 @@ export default function TabVaultOverview({
               selectedTenantId={selectedTenantId}
               cameraPreset={cameraPreset}
               orbitPaused={orbitPaused}
+              cameraResetToken={cameraResetToken}
+              fpsPillRef={fpsPillRef}
               onSelectTenant={onSelectTenant}
               t={t.vault}
             />

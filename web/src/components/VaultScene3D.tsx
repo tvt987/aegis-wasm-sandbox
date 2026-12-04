@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { CameraPreset, FleetVaultRuntimeState } from '../engine/types';
+import { formatFpsTelemetry } from '../engine/wave9Runtime';
 import type { Translations } from '../i18n/translations';
 
 interface VaultScene3DProps {
@@ -9,6 +10,8 @@ interface VaultScene3DProps {
   selectedTenantId: string;
   cameraPreset: CameraPreset;
   orbitPaused: boolean;
+  cameraResetToken: number;
+  fpsPillRef?: RefObject<HTMLSpanElement | null>;
   onSelectTenant: (tenantId: string) => void;
   t: Translations['vault'];
 }
@@ -35,6 +38,8 @@ export default function VaultScene3D({
   selectedTenantId,
   cameraPreset,
   orbitPaused,
+  cameraResetToken,
+  fpsPillRef,
   onSelectTenant,
   t,
 }: VaultScene3DProps) {
@@ -49,6 +54,10 @@ export default function VaultScene3D({
   presetRef.current = cameraPreset;
   const pausedRef = useRef(orbitPaused);
   pausedRef.current = orbitPaused;
+  const resetTokenRef = useRef(cameraResetToken);
+  resetTokenRef.current = cameraResetToken;
+  const fpsRefHolder = useRef(fpsPillRef);
+  fpsRefHolder.current = fpsPillRef;
 
   useEffect(() => {
     const host = containerRef.current;
@@ -379,23 +388,57 @@ export default function VaultScene3D({
     const desiredTarget = new THREE.Vector3(0, 0.55, 0);
     let lastPreset = presetRef.current;
     let lastSelected = selectedRef.current;
+    let lastResetToken = resetTokenRef.current;
     let lerpingCamera = false;
 
-    const clock = new THREE.Clock();
+    const reducedMotionQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let prefersReducedMotion = reducedMotionQuery?.matches ?? false;
+    const onReducedMotionChange = (ev: MediaQueryListEvent) => {
+      prefersReducedMotion = ev.matches;
+    };
+    reducedMotionQuery?.addEventListener('change', onReducedMotionChange);
+
+    let isPageHidden = typeof document !== 'undefined' ? document.hidden : false;
+    let isInViewport = true;
     let orbitYaw = 0;
+    let simElapsed = 0;
+    let lastFrameTime = performance.now();
+    let fpsWindowStart = lastFrameTime;
+    let fpsFrames = 0;
+    let fpsFrameMsSum = 0;
     let rafId = 0;
 
-    const animate = () => {
-      rafId = window.requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const elapsed = clock.elapsedTime;
+    const shouldRunLoop = () => !isPageHidden && isInViewport;
 
-      if (!pausedRef.current) {
-        orbitYaw += dt * 0.14;
+    const stopLoop = () => {
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
       }
+    };
+
+    const animate = (now: number) => {
+      if (!shouldRunLoop()) {
+        rafId = 0;
+        return;
+      }
+      rafId = window.requestAnimationFrame(animate);
+      const rawMs = Math.max(0, now - lastFrameTime);
+      const dt = Math.min(Math.max(0, (now - lastFrameTime) / 1000), 0.05);
+      lastFrameTime = now;
+
+      if (!pausedRef.current && !prefersReducedMotion) {
+        orbitYaw += dt * 0.14;
+        simElapsed += dt;
+      }
+      const elapsed = simElapsed;
+
       orbitalGroup.rotation.y = orbitYaw;
-      busSpindle.rotation.y = elapsed * 0.9;
-      busSpindle.position.y = 2.38 + Math.sin(elapsed * 2.1) * 0.08;
+      busSpindle.rotation.y = prefersReducedMotion ? 0.4 : elapsed * 0.9;
+      busSpindle.position.y = prefersReducedMotion ? 2.38 : 2.38 + Math.sin(elapsed * 2.1) * 0.08;
 
       const activeFleet = fleetRef.current;
       const selId = selectedRef.current;
@@ -419,14 +462,18 @@ export default function VaultScene3D({
 
         // Draining Cobalt Fuel Ring dynamics
         const remainRatio = Math.max(0.08, execution.fuelRemaining / Math.max(1, execution.fuelLimit));
-        const pulseScale = 0.96 + 0.04 * Math.sin(elapsed * 2.8 + node.angle);
+        const pulseScale = prefersReducedMotion
+          ? 1.0
+          : 0.96 + 0.04 * Math.sin(elapsed * 2.8 + node.angle);
         node.fuelRing.scale.set(
           0.78 + remainRatio * 0.24 * pulseScale,
           0.78 + remainRatio * 0.24 * pulseScale,
           1
         );
         node.fuelRing.position.y = 0.52 + remainRatio * 1.42;
-        node.fuelRing.rotation.z = elapsed * (isPreempted ? 0.2 : 0.85);
+        node.fuelRing.rotation.z = prefersReducedMotion
+          ? 0
+          : elapsed * (isPreempted ? 0.2 : 0.85);
 
         if (isOobFlared) {
           node.fuelRingMat.color.setHex(0xdc2626);
@@ -453,23 +500,35 @@ export default function VaultScene3D({
 
         // Crimson PROT_NONE Guard-Page Barrier Flare
         if (isOobFlared) {
-          const flareWave = (elapsed * 1.45) % 1;
-          node.guardShieldMat.opacity = 0.32 + 0.2 * Math.sin(elapsed * 7.0);
-          node.guardShield.rotation.y = -elapsed * 0.9;
-          node.guardPulseMat.opacity = (1 - flareWave) * 0.85;
-          const ringScale = 1 + flareWave * 0.55;
-          node.guardPulseRing.scale.set(ringScale, ringScale, 1);
-          node.guardPulseRing.position.y = 0.4 + flareWave * 1.75;
+          if (prefersReducedMotion) {
+            node.guardShieldMat.opacity = 0.38;
+            node.guardPulseMat.opacity = 0.55;
+            node.guardPulseRing.scale.set(1.18, 1.18, 1);
+            node.guardPulseRing.position.y = 1.2;
+          } else {
+            const flareWave = (elapsed * 1.45) % 1;
+            node.guardShieldMat.opacity = 0.32 + 0.2 * Math.sin(elapsed * 7.0);
+            node.guardShield.rotation.y = -elapsed * 0.9;
+            node.guardPulseMat.opacity = (1 - flareWave) * 0.85;
+            const ringScale = 1 + flareWave * 0.55;
+            node.guardPulseRing.scale.set(ringScale, ringScale, 1);
+            node.guardPulseRing.position.y = 0.4 + flareWave * 1.75;
+          }
         } else {
           node.guardShieldMat.opacity = 0.0;
           node.guardPulseMat.opacity = 0.0;
         }
       });
 
-      // Smooth Camera Preset Transition
-      if (activePreset !== lastPreset || (activePreset === 'tenant' && selId !== lastSelected)) {
+      // Smooth Frame-Rate-Independent Camera Preset Transition
+      if (
+        activePreset !== lastPreset ||
+        (activePreset === 'tenant' && selId !== lastSelected) ||
+        resetTokenRef.current !== lastResetToken
+      ) {
         lastPreset = activePreset;
         lastSelected = selId;
+        lastResetToken = resetTokenRef.current;
         lerpingCamera = true;
       }
 
@@ -493,8 +552,10 @@ export default function VaultScene3D({
           );
         }
 
-        camera.position.lerp(desiredCamPos, 0.075);
-        controls.target.lerp(desiredTarget, 0.085);
+        const camAlpha = prefersReducedMotion ? 1 : 1 - Math.exp(-5.0 * dt);
+        const targetAlpha = prefersReducedMotion ? 1 : 1 - Math.exp(-5.8 * dt);
+        camera.position.lerp(desiredCamPos, camAlpha);
+        controls.target.lerp(desiredTarget, targetAlpha);
         if (
           activePreset !== 'tenant' &&
           camera.position.distanceTo(desiredCamPos) < 0.06 &&
@@ -506,7 +567,59 @@ export default function VaultScene3D({
 
       controls.update();
       renderer?.render(scene, camera);
+
+      // Throttled 500ms Live FPS / Frame-Time telemetry pill (zero 60Hz React re-renders)
+      fpsFrames += 1;
+      fpsFrameMsSum += rawMs;
+      const elapsedWindow = now - fpsWindowStart;
+      const pillEl = fpsRefHolder.current?.current;
+      if (elapsedWindow >= 500 && pillEl) {
+        const fps = (fpsFrames * 1000) / Math.max(elapsedWindow, 1);
+        const avgMs = fpsFrameMsSum / Math.max(fpsFrames, 1);
+        const mode = prefersReducedMotion ? 'reduced' : pausedRef.current ? 'paused' : 'live';
+        pillEl.textContent = formatFpsTelemetry(fps, avgMs, mode);
+        fpsWindowStart = now;
+        fpsFrames = 0;
+        fpsFrameMsSum = 0;
+      }
     };
+
+    const startLoop = () => {
+      if (rafId !== 0 || !shouldRunLoop()) return;
+      lastFrameTime = performance.now();
+      fpsWindowStart = lastFrameTime;
+      fpsFrames = 0;
+      fpsFrameMsSum = 0;
+      rafId = window.requestAnimationFrame(animate);
+    };
+
+    const handleVisibilityChange = () => {
+      isPageHidden = document.hidden;
+      if (isPageHidden) {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const intersectionObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              isInViewport = entries.some(
+                (entry) => entry.isIntersecting && entry.intersectionRatio >= 0.05
+              );
+              if (isInViewport) {
+                startLoop();
+              } else {
+                stopLoop();
+              }
+            },
+            { threshold: 0.05 }
+          )
+        : null;
+    intersectionObserver?.observe(host);
 
     const handleUserPointerStart = () => {
       if (presetRef.current !== 'tenant') {
@@ -519,6 +632,7 @@ export default function VaultScene3D({
       for (const entry of entries) {
         const w = Math.max(Math.floor(entry.contentRect.width), 280);
         const h = Math.max(Math.floor(entry.contentRect.height), 260);
+        renderer?.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer?.setSize(w, h);
@@ -526,13 +640,48 @@ export default function VaultScene3D({
     });
     resizeObserver.observe(host);
 
-    animate();
+    startLoop();
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      stopLoop();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      intersectionObserver?.disconnect();
+      reducedMotionQuery?.removeEventListener('change', onReducedMotionChange);
       controls.removeEventListener('start', handleUserPointerStart);
       resizeObserver.disconnect();
+
+      // Complete WebGL GPU resource cleanup across the entire scene graph
+      const disposedGeos = new Set<THREE.BufferGeometry>();
+      const disposedMats = new Set<THREE.Material>();
+      const disposedTexs = new Set<THREE.Texture>();
+      scene.traverse((obj) => {
+        if (
+          obj instanceof THREE.Mesh ||
+          obj instanceof THREE.Line ||
+          obj instanceof THREE.Points ||
+          obj instanceof THREE.Sprite
+        ) {
+          if ('geometry' in obj && obj.geometry && !disposedGeos.has(obj.geometry)) {
+            disposedGeos.add(obj.geometry);
+            obj.geometry.dispose();
+          }
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (const mat of mats) {
+            if (!mat || disposedMats.has(mat)) continue;
+            disposedMats.add(mat);
+            for (const val of Object.values(mat)) {
+              if (val instanceof THREE.Texture && !disposedTexs.has(val)) {
+                disposedTexs.add(val);
+                val.dispose();
+              }
+            }
+            mat.dispose();
+          }
+        }
+      });
+
       controls.dispose();
+      renderer?.renderLists?.dispose();
       renderer?.dispose();
       host.replaceChildren();
     };

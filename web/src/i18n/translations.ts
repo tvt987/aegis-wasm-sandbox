@@ -137,6 +137,16 @@ export interface Translations {
   statusLabels: Record<string, string>;
   verdictLabels: Record<string, string>;
   footerNote: string;
+  shortcuts: {
+    triggerLabel: string;
+    title: string;
+    closeLabel: string;
+    tabsDesc: string;
+    spaceDesc: string;
+    resetDesc: string;
+    langDesc: string;
+    helpDesc: string;
+  };
 }
 
 export const TRANSLATIONS: Record<Locale, Translations> = {
@@ -293,6 +303,16 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       DeniedUnknownInterface: 'UNKNOWN DENIED',
     },
     footerNote: 'AegisWasm v3.0 — .NET 10 Minimal API + WASI 0.2 Deterministic Twin · Zero-Trust Edge Isolation',
+    shortcuts: {
+      triggerLabel: 'KEYS ?',
+      title: 'STUDIO KEYBOARD SHORTCUTS',
+      closeLabel: 'ESC',
+      tabsDesc: 'Switch sandbox modules (01-04)',
+      spaceDesc: 'Play / Pause 3D vault orbit',
+      resetDesc: 'Smooth reset 3D vault camera',
+      langDesc: 'Toggle EN / VI language',
+      helpDesc: 'Toggle shortcut legend',
+    },
   },
   vi: {
     brandTitle: 'AEGISWASM',
@@ -447,5 +467,15 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       DeniedUnknownInterface: 'TỪ CHỐI LẠ',
     },
     footerNote: 'AegisWasm v3.0 — .NET 10 Minimal API + Bản Sao Xác Định WASI 0.2 · Cách Ly Biên Zero-Trust',
+    shortcuts: {
+      triggerLabel: 'PHÍM ?',
+      title: 'PHÍM TẮT ĐIỀU KHIỂN STUDIO',
+      closeLabel: 'ESC',
+      tabsDesc: 'Chuyển đổi 4 phân hệ sandbox',
+      spaceDesc: 'Chạy / Tạm dừng quỹ đạo 3D',
+      resetDesc: 'Đặt lại góc nhìn 3D mượt',
+      langDesc: 'Đổi ngôn ngữ EN / VI',
+      helpDesc: 'Bật / Tắt bảng phím tắt',
+    },
   },
 };
