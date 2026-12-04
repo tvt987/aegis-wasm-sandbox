@@ -1,0 +1,20 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+TestResults/
+
+# Node / Vite
+web/node_modules/
+web/dist/
+*.log
+npm-debug.log*
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

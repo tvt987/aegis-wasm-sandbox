@@ -1,0 +1,17 @@
+services:
+  wasm-sandbox-api:
+    build:
+      context: ./services/wasm-sandbox-dotnet
+      dockerfile: Dockerfile
+    container_name: aegis-wasm-sandbox-api
+    ports:
+      - "5087:5087"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:5087
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:5087/api/v1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped

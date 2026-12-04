@@ -1,0 +1,537 @@
+openapi: 3.1.0
+info:
+  title: AegisWasm v3.0 — WASI 0.2 Multi-Tenant Edge Sandbox API
+  version: 3.0.0
+  description: |
+    Deterministic WASI 0.2 Component Model multi-tenant edge sandbox engine powered by .NET 10 Minimal API.
+    Provides 64 KiB linear-memory page allocation with PROT_NONE OOB guard-page trap detection,
+    fuel-metered gas accounting with deterministic epoch preemption, deny-by-default WIT capability
+    policy enforcement, sub-0.45ms CoW cold-start benchmarking, and WIT/Wasmtime TOML export.
+  contact:
+    name: Truong Van Tinh
+    url: https://github.com/tvt987/aegis-wasm-sandbox
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:5087
+    description: Local .NET 10 Minimal API Sandbox Host
+tags:
+  - name: Runtime
+    description: Sandbox fleet health and deterministic WASI 0.2 execution
+  - name: Security
+    description: WIT Component Model deny-by-default capability policy
+  - name: Benchmarks
+    description: Cold-start snapshot latency and multi-tenant node density
+  - name: Export
+    description: WIT 0.2.0 package contracts and Wasmtime TOML generation
+paths:
+  /api/v1/health:
+    get:
+      tags: [Runtime]
+      operationId: getHealth
+      summary: Sandbox health status and 8-tenant vault roster
+      responses:
+        '200':
+          description: Healthy runtime telemetry with 8 multi-tenant vault descriptors
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /api/v1/execute:
+    post:
+      tags: [Runtime]
+      operationId: executeSandbox
+      summary: Run deterministic fuel-metered WASI 0.2 execution with linear-memory guard detection
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecuteSandboxRequest'
+      responses:
+        '200':
+          description: Execution trace, fuel accounting, PROT_NONE guard verdict, and WIT capability audit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecuteSandboxResponse'
+  /api/v1/capabilities:
+    get:
+      tags: [Security]
+      operationId: getCapabilities
+      summary: Retrieve default deny-by-default WIT capability evaluation for a tenant
+      parameters:
+        - name: tenantId
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Evaluated WIT capability matrix and isolation score
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapabilityEvaluationResponse'
+    post:
+      tags: [Security]
+      operationId: evaluateCapabilities
+      summary: Evaluate a tenant manifest against deny-by-default WASI 0.2 capability rules
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CapabilityEvaluationRequest'
+      responses:
+        '200':
+          description: Evaluated WIT capability matrix, hard-blocked violations, and surface grade
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapabilityEvaluationResponse'
+  /api/v1/coldstart-benchmark:
+    get:
+      tags: [Benchmarks]
+      operationId: getColdStartBenchmark
+      summary: Benchmark WASI 0.2 CoW Snapshot cold-start latency vs V8, Firecracker, and OCI Containers
+      parameters:
+        - name: tenantCount
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 64
+        - name: moduleSizeKiB
+          in: query
+          schema:
+            type: integer
+            minimum: 16
+            maximum: 4096
+            default: 256
+        - name: snapshotEnabled
+          in: query
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Deterministic cold-start P50/P99 and 16 GiB edge node density comparison
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStartBenchmarkResponse'
+    post:
+      tags: [Benchmarks]
+      operationId: postColdStartBenchmark
+      summary: Run cold-start latency benchmark with JSON payload
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ColdStartBenchmarkRequest'
+      responses:
+        '200':
+          description: Deterministic cold-start benchmark result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ColdStartBenchmarkResponse'
+  /api/v1/export-wit:
+    post:
+      tags: [Export]
+      operationId: exportWitConfig
+      summary: Generate deterministic WIT 0.2.0 interface contract and Wasmtime TOML sandbox config
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportWitRequest'
+      responses:
+        '200':
+          description: Exported WIT contract, Wasmtime TOML config, and deterministic SHA-256 fingerprint
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExportWitResponse'
+components:
+  schemas:
+    TenantVaultDescriptor:
+      type: object
+      required:
+        [tenantId, label, workloadProfile, initialPages, maxPages, fuelLimit, defaultStatus, defaultCapabilities]
+      properties:
+        tenantId:
+          type: string
+        label:
+          type: string
+        workloadProfile:
+          type: string
+        initialPages:
+          type: integer
+        maxPages:
+          type: integer
+        fuelLimit:
+          type: integer
+          format: int64
+        defaultStatus:
+          type: string
+        defaultCapabilities:
+          type: array
+          items:
+            type: string
+    HealthResponse:
+      type: object
+      required:
+        [service, version, wasiSpec, runtimeFramework, status, pageSizeBytes, guardPageBytes, tenantVaultCount, tenants]
+      properties:
+        service:
+          type: string
+        version:
+          type: string
+        wasiSpec:
+          type: string
+        runtimeFramework:
+          type: string
+        status:
+          type: string
+        pageSizeBytes:
+          type: integer
+        guardPageBytes:
+          type: integer
+        tenantVaultCount:
+          type: integer
+        tenants:
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantVaultDescriptor'
+    ExecuteSandboxRequest:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        workloadProfile:
+          type: string
+          enum:
+            - jwt-edge-verify
+            - image-webp-resize
+            - graphql-query-filter
+            - ab-feature-router
+            - rogue-infinite-loop
+            - oob-buffer-escape
+        fuelLimit:
+          type: integer
+          format: int64
+          minimum: 1000
+          maximum: 500000
+        epochQuantumUs:
+          type: integer
+          minimum: 50
+          maximum: 5000
+        initialPages:
+          type: integer
+          minimum: 1
+          maximum: 256
+        maxPages:
+          type: integer
+          minimum: 1
+          maximum: 256
+        requestedGrowPages:
+          type: integer
+        probeOffsetBytes:
+          type: integer
+          format: int64
+        probeWidthBytes:
+          type: integer
+          minimum: 1
+          maximum: 64
+        grantedCapabilities:
+          type: array
+          items:
+            type: string
+    LinearMemorySegment:
+      type: object
+      properties:
+        name:
+          type: string
+        startPage:
+          type: integer
+        pageCount:
+          type: integer
+        sizeBytes:
+          type: integer
+          format: int64
+        protection:
+          type: string
+          enum: [RW, R-, PROT_NONE]
+    LinearMemoryReport:
+      type: object
+      properties:
+        initialPages:
+          type: integer
+        currentPages:
+          type: integer
+        maxPages:
+          type: integer
+        pageSizeBytes:
+          type: integer
+          format: int64
+        allocatedBytes:
+          type: integer
+          format: int64
+        guardPageBytes:
+          type: integer
+          format: int64
+        peakHeapBytes:
+          type: integer
+          format: int64
+        utilizationPercent:
+          type: number
+        lastAccessOffsetBytes:
+          type: integer
+          format: int64
+        accessVerdict:
+          type: string
+        guardBarrierFlared:
+          type: boolean
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinearMemorySegment'
+    FuelTracePoint:
+      type: object
+      properties:
+        step:
+          type: integer
+        instructionsCumulative:
+          type: integer
+          format: int64
+        fuelConsumed:
+          type: integer
+          format: int64
+        fuelRemaining:
+          type: integer
+          format: int64
+        burnRatePerStep:
+          type: integer
+          format: int64
+        event:
+          type: string
+    CapabilityCallAudit:
+      type: object
+      properties:
+        interfaceId:
+          type: string
+        operation:
+          type: string
+        verdict:
+          type: string
+          enum: [Allowed, Denied]
+        reason:
+          type: string
+    ExecuteSandboxResponse:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        workloadProfile:
+          type: string
+        status:
+          type: string
+          enum: [Completed, PreemptedOutOfFuel, TrappedGuardPageOob, TrappedCapabilityDenied]
+        trapCode:
+          type: string
+        fuelLimit:
+          type: integer
+          format: int64
+        fuelConsumed:
+          type: integer
+          format: int64
+        fuelRemaining:
+          type: integer
+          format: int64
+        fuelUtilizationPercent:
+          type: number
+        instructionsExecuted:
+          type: integer
+          format: int64
+        preempted:
+          type: boolean
+        preemptionStep:
+          type: [integer, 'null']
+        epochQuantumUs:
+          type: integer
+        executionTimeUs:
+          type: number
+        memoryReport:
+          $ref: '#/components/schemas/LinearMemoryReport'
+        fuelTrace:
+          type: array
+          items:
+            $ref: '#/components/schemas/FuelTracePoint'
+        capabilityAudit:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapabilityCallAudit'
+        summary:
+          type: string
+    CapabilityEvaluationRequest:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        requestedCapabilities:
+          type: array
+          items:
+            type: string
+        egressAllowlist:
+          type: array
+          items:
+            type: string
+    CapabilityEvaluationItem:
+      type: object
+      properties:
+        interfaceId:
+          type: string
+        category:
+          type: string
+        riskLevel:
+          type: string
+        requested:
+          type: boolean
+        granted:
+          type: boolean
+        hardBlocked:
+          type: boolean
+        verdict:
+          type: string
+        scopeConstraint:
+          type: string
+    CapabilityEvaluationResponse:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        policyMode:
+          type: string
+        isolationScore:
+          type: integer
+        attackSurfaceGrade:
+          type: string
+        grantedCount:
+          type: integer
+        deniedCount:
+          type: integer
+        hardBlockedCount:
+          type: integer
+        egressAllowlist:
+          type: array
+          items:
+            type: string
+        capabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapabilityEvaluationItem'
+    ColdStartBenchmarkRequest:
+      type: object
+      properties:
+        tenantCount:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        moduleSizeKiB:
+          type: integer
+          minimum: 16
+          maximum: 4096
+        snapshotEnabled:
+          type: boolean
+    RuntimeBenchmarkEntry:
+      type: object
+      properties:
+        runtimeId:
+          type: string
+        displayName:
+          type: string
+        isolationBoundary:
+          type: string
+        coldStartP50Ms:
+          type: number
+        coldStartP99Ms:
+          type: number
+        memoryOverheadMiB:
+          type: number
+        maxTenantsPer16GiBNode:
+          type: integer
+        totalFleetLaunchMs:
+          type: number
+    ColdStartBenchmarkResponse:
+      type: object
+      properties:
+        tenantCount:
+          type: integer
+        moduleSizeKiB:
+          type: integer
+        snapshotEnabled:
+          type: boolean
+        wasiSpeedupVsFirecracker:
+          type: number
+        wasiSpeedupVsContainer:
+          type: number
+        memorySavedVsContainerMiB:
+          type: number
+        wasiSub450UsTargetMet:
+          type: boolean
+        runtimes:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuntimeBenchmarkEntry'
+    ExportWitRequest:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        packageNamespace:
+          type: string
+        fuelLimit:
+          type: integer
+          format: int64
+        epochQuantumUs:
+          type: integer
+        initialPages:
+          type: integer
+        maxPages:
+          type: integer
+        requestedCapabilities:
+          type: array
+          items:
+            type: string
+        egressAllowlist:
+          type: array
+          items:
+            type: string
+    ExportWitResponse:
+      type: object
+      properties:
+        tenantId:
+          type: string
+        packageId:
+          type: string
+        wasiVersion:
+          type: string
+        configSha256:
+          type: string
+        witInterfaceSource:
+          type: string
+        wasmtimeTomlConfig:
+          type: string
+        activeImports:
+          type: array
+          items:
+            type: string
+        blockedSurfaces:
+          type: array
+          items:
+            type: string
