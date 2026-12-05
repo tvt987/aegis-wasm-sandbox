@@ -23,7 +23,19 @@ export type Locale = 'en' | 'vi';
 
 export type TabId = 'vault' | 'fuel' | 'wit' | 'coldstart';
 
-export type CameraPreset = 'vault' | 'tenant' | 'topdown';
+export type CameraPreset = 'corridor' | 'macro' | 'bus' | 'topdown' | 'vault' | 'tenant';
+
+export type LightingAtmosphere = 'obsidian' | 'cleanroom' | 'thermal';
+
+export interface CapabilityBitmapReport {
+  allowedSafeMask: number;
+  hardBlockedMask: number;
+  requestedBitmask: number;
+  grantedBitmask: number;
+  blockedViolationBitmask: number;
+  grantedMaskHex: string;
+  leastPrivilegeInvariantHolds: boolean;
+}
 
 export type SandboxStatus =
   | 'Completed'

@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  base: '/aegis-wasm-sandbox/',
+  base: './',
   plugins: [react()],
   build: {
     target: 'es2022',
@@ -10,17 +10,24 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/three')) {
-            return 'vendor-three';
-          }
-          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+          // Rule 5: Normalize Windows path separators before matching chunk boundaries
+          const normalized = id.split('\\').join('/');
+          if (
+            normalized.includes('/node_modules/react/') ||
+            normalized.includes('/node_modules/react-dom/') ||
+            normalized.includes('/node_modules/scheduler/')
+          ) {
             return 'vendor-react';
           }
-          if (id.includes('/src/engine/')) {
-            return 'aegis-engine';
+          if (
+            normalized.includes('/node_modules/three/') ||
+            normalized.includes('/src/graphics/') ||
+            normalized.includes('/src/components/HypervisorStage')
+          ) {
+            return 'graphics-aaa';
           }
-          if (id.includes('/src/i18n/')) {
-            return 'aegis-i18n';
+          if (normalized.includes('/src/components/WorkbenchDeep')) {
+            return 'workbench-deep';
           }
           return undefined;
         },

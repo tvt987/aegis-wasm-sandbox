@@ -2,56 +2,80 @@ import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   DEFAULT_TENANTS,
   buildDefaultFleetState,
+  computeCapabilityBitmap,
   evaluateCapabilities,
   executeSandbox,
   runColdStartBenchmark,
 } from './engine/sandboxEngine';
 import { resolveStudioShortcut } from './engine/wave9Runtime';
-import type { CameraPreset, Locale, TabId } from './engine/types';
-import { TRANSLATIONS } from './i18n/translations';
+import type {
+  FleetVaultRuntimeState,
+  LightingAtmosphere,
+  Locale,
+} from './engine/types';
+import { TRANSLATIONS, type PrimaryCameraPreset } from './i18n/translations';
+import type { WorkbenchPanelId } from './components/WorkbenchDeep';
 
-const TabVaultOverview = lazy(() => import('./components/TabVaultOverview'));
-const TabFuelMemory = lazy(() => import('./components/TabFuelMemory'));
-const TabWitCapabilities = lazy(() => import('./components/TabWitCapabilities'));
-const TabColdStartExport = lazy(() => import('./components/TabColdStartExport'));
+const HypervisorStage = lazy(() => import('./components/HypervisorStage'));
+const WorkbenchDeep = lazy(() => import('./components/WorkbenchDeep'));
 
-const TAB_ORDER: TabId[] = ['vault', 'fuel', 'wit', 'coldstart'];
+const PANEL_ORDER: readonly WorkbenchPanelId[] = ['fuel', 'wit', 'coldstart', 'export'];
 
 export default function App() {
   const [locale, setLocale] = useState<Locale>('en');
-  const [activeTab, setActiveTab] = useState<TabId>('vault');
   const [scenario, setScenario] = useState<'normal' | 'rogue-loop' | 'oob-escape'>('oob-escape');
-  const [selectedTenantId, setSelectedTenantId] = useState<string>(DEFAULT_TENANTS[0].tenantId);
+  const [selectedTenantId, setSelectedTenantId] = useState<string>('tenant-08-oob-probe');
 
-  // Interactive sandbox execution state (synchronized across Tabs 02, 03, 04)
-  const [workloadProfile, setWorkloadProfile] = useState<string>('jwt-edge-verify');
-  const [fuelLimit, setFuelLimit] = useState<number>(40_000);
-  const [epochQuantumUs, setEpochQuantumUs] = useState<number>(250);
-  const [initialPages, setInitialPages] = useState<number>(4);
-  const [maxPages, setMaxPages] = useState<number>(16);
-  const [growDelta, setGrowDelta] = useState<number>(2);
-  const [probeOffsetBytes, setProbeOffsetBytes] = useState<number | null>(null);
-  const [requestedCapabilities, setRequestedCapabilities] = useState<string[]>([
-    ...DEFAULT_TENANTS[0].defaultCapabilities,
-  ]);
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('vault');
+  const [cameraPreset, setCameraPreset] = useState<PrimaryCameraPreset>('corridor');
+  const [atmosphere, setAtmosphere] = useState<LightingAtmosphere>('obsidian');
+  const [cutawayEnabled, setCutawayEnabled] = useState<boolean>(false);
   const [orbitPaused, setOrbitPaused] = useState<boolean>(false);
   const [cameraResetToken, setCameraResetToken] = useState<number>(0);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
 
+  const [activePanel, setActivePanel] = useState<WorkbenchPanelId>('fuel');
+  // Rule 5: Defer workbench-deep chunk strictly until after initial hero paint (T=0 <= 3 chunks!)
+  const [workbenchReady, setWorkbenchReady] = useState<boolean>(false);
+
+  // Selected chamber mutable parameters (synchronized live between 3D Corridor, Inspector, and Deep Workbench)
+  const [workloadProfile, setWorkloadProfile] = useState<string>('oob-buffer-escape');
+  const [fuelLimit, setFuelLimit] = useState<number>(40_000);
+  const [epochQuantumUs, setEpochQuantumUs] = useState<number>(250);
+  const [initialPages, setInitialPages] = useState<number>(4);
+  const [maxPages, setMaxPages] = useState<number>(16);
+  const [growDelta, setGrowDelta] = useState<number>(0);
+  const [probeOffsetBytes, setProbeOffsetBytes] = useState<number | null>(null);
+  const [requestedCapabilities, setRequestedCapabilities] = useState<string[]>([
+    ...DEFAULT_TENANTS[7].defaultCapabilities,
+  ]);
+
   const t = TRANSLATIONS[locale];
+
+  useEffect(() => {
+    let timerId = 0;
+    const rafId = requestAnimationFrame(() => {
+      timerId = window.setTimeout(() => {
+        setWorkbenchReady(true);
+      }, 160);
+    });
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(timerId);
+    };
+  }, []);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const action = resolveStudioShortcut(e);
       if (!action) return;
       if (action.type === 'tab') {
-        setActiveTab(TAB_ORDER[action.index]);
+        setActivePanel(PANEL_ORDER[action.index]);
       } else if (action.type === 'togglePause') {
         e.preventDefault();
         setOrbitPaused((prev) => !prev);
       } else if (action.type === 'resetCamera') {
-        setCameraPreset('vault');
+        setCameraPreset('corridor');
+        setCutawayEnabled(false);
         setCameraResetToken((prev) => prev + 1);
       } else if (action.type === 'toggleLang') {
         setLocale((prev) => (prev === 'en' ? 'vi' : 'en'));
@@ -65,13 +89,21 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const fleet = useMemo(() => buildDefaultFleetState(scenario), [scenario]);
+  const baseFleet = useMemo(() => buildDefaultFleetState(scenario), [scenario]);
 
   const handleSelectTenant = (nextTenantId: string) => {
     setSelectedTenantId(nextTenantId);
     const preset = DEFAULT_TENANTS.find((item) => item.tenantId === nextTenantId);
     if (preset) {
-      setWorkloadProfile(preset.workloadProfile);
+      let profile = preset.workloadProfile;
+      if (scenario === 'normal' && (preset.tenantId === 'tenant-07-rogue-cpu' || preset.tenantId === 'tenant-08-oob-probe')) {
+        profile = preset.tenantId === 'tenant-07-rogue-cpu' ? 'jwt-edge-verify' : 'ab-feature-router';
+      } else if (scenario === 'rogue-loop' && preset.tenantId === 'tenant-08-oob-probe') {
+        profile = 'ab-feature-router';
+      } else if (scenario === 'oob-escape' && preset.tenantId === 'tenant-07-rogue-cpu') {
+        profile = 'jwt-edge-verify';
+      }
+      setWorkloadProfile(profile);
       setFuelLimit(preset.fuelLimit);
       setInitialPages(preset.initialPages);
       setMaxPages(preset.maxPages);
@@ -83,13 +115,37 @@ export default function App() {
 
   const handleSelectScenario = (nextScenario: 'normal' | 'rogue-loop' | 'oob-escape') => {
     setScenario(nextScenario);
-    if (nextScenario === 'rogue-loop') {
-      setSelectedTenantId('tenant-07-rogue-cpu');
-    } else if (nextScenario === 'oob-escape') {
-      setSelectedTenantId('tenant-08-oob-probe');
-    } else {
-      setSelectedTenantId('tenant-01-auth-jwt');
+    const nextTenantId =
+      nextScenario === 'rogue-loop'
+        ? 'tenant-07-rogue-cpu'
+        : nextScenario === 'oob-escape'
+          ? 'tenant-08-oob-probe'
+          : 'tenant-01-auth-jwt';
+    setSelectedTenantId(nextTenantId);
+    const preset = DEFAULT_TENANTS.find((item) => item.tenantId === nextTenantId);
+    if (preset) {
+      const profile =
+        nextScenario === 'rogue-loop'
+          ? 'rogue-infinite-loop'
+          : nextScenario === 'oob-escape'
+            ? 'oob-buffer-escape'
+            : 'jwt-edge-verify';
+      setWorkloadProfile(profile);
+      setFuelLimit(nextScenario === 'rogue-loop' ? 42_000 : preset.fuelLimit);
+      setInitialPages(preset.initialPages);
+      setMaxPages(preset.maxPages);
+      setGrowDelta(0);
+      setProbeOffsetBytes(null);
+      setRequestedCapabilities([...preset.defaultCapabilities]);
     }
+  };
+
+  const handleToggleCutaway = () => {
+    setCutawayEnabled((prev) => {
+      const next = !prev;
+      setCameraPreset(next ? 'macro' : 'corridor');
+      return next;
+    });
   };
 
   const execution = useMemo(
@@ -115,61 +171,132 @@ export default function App() {
       growDelta,
       probeOffsetBytes,
       requestedCapabilities,
-    ]
+    ],
   );
 
   const policy = useMemo(
     () => evaluateCapabilities(selectedTenantId, requestedCapabilities),
-    [selectedTenantId, requestedCapabilities]
+    [selectedTenantId, requestedCapabilities],
+  );
+
+  const bitmap = useMemo(
+    () => computeCapabilityBitmap(requestedCapabilities),
+    [requestedCapabilities],
+  );
+
+  // Merge live user mutations of selected chamber right into the 3D fleet!
+  const liveFleet: FleetVaultRuntimeState[] = useMemo(
+    () =>
+      baseFleet.map((item) =>
+        item.descriptor.tenantId === selectedTenantId
+          ? { descriptor: item.descriptor, execution, policy }
+          : item,
+      ),
+    [baseFleet, selectedTenantId, execution, policy],
   );
 
   const baselineBench = useMemo(() => runColdStartBenchmark(64, 256, true), []);
-  const wasiP50 = baselineBench.runtimes[0]?.coldStartP50Ms ?? 0.2;
+  const wasiP50 = baselineBench.runtimes[0]?.coldStartP50Ms ?? 0.199;
 
-  const flaredCount = fleet.filter((f) => f.execution.memoryReport.guardBarrierFlared).length;
-  const preemptedCount = fleet.filter((f) => f.execution.preempted).length;
+  const selectedDescriptor =
+    DEFAULT_TENANTS.find((d) => d.tenantId === selectedTenantId) ?? DEFAULT_TENANTS[0];
+  const selectedIndex = Math.max(
+    0,
+    DEFAULT_TENANTS.findIndex((d) => d.tenantId === selectedTenantId),
+  );
+
+  const leftBank = liveFleet.slice(0, 4);
+  const rightBank = liveFleet.slice(4, 8);
+
+  const handleQuickGrow = () => {
+    setGrowDelta((prev) => {
+      const next = prev + 2;
+      return initialPages + next <= maxPages ? next : prev;
+    });
+  };
+
+  const handleQuickRogue = () => {
+    setWorkloadProfile('rogue-infinite-loop');
+    setFuelLimit(38_000);
+    setProbeOffsetBytes(null);
+  };
+
+  const handleQuickOob = () => {
+    setWorkloadProfile('oob-buffer-escape');
+    setProbeOffsetBytes(execution.memoryReport.allocatedBytes + 4_096);
+  };
+
+  const handleQuickReset = () => {
+    const preset = selectedDescriptor;
+    setWorkloadProfile('jwt-edge-verify');
+    setFuelLimit(preset.fuelLimit);
+    setInitialPages(preset.initialPages);
+    setMaxPages(preset.maxPages);
+    setGrowDelta(0);
+    setProbeOffsetBytes(null);
+    setRequestedCapabilities([
+      'wasi:clocks/monotonic-clock@0.2.0',
+      'wasi:clocks/wall-clock@0.2.0',
+      'wasi:logging/logging@0.2.0',
+    ]);
+  };
+
+  const handleJumpWorkbench = (panel: WorkbenchPanelId) => {
+    setActivePanel(panel);
+    setWorkbenchReady(true);
+    window.setTimeout(() => {
+      document
+        .getElementById('workbench-deep')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 30);
+  };
 
   return (
     <div className="app-shell">
-      <header className="top-header">
-        <div className="header-inner">
+      {/* Compact 52px Architectural Masthead */}
+      <header className="studio-masthead">
+        <div className="masthead-inner">
           <div className="brand-cluster">
             <div className="brand-mark" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
                 <polygon
                   points="12,2 21,7 21,17 12,22 3,17 3,7"
-                  stroke="#1d4ed8"
+                  stroke="#38bdf8"
                   strokeWidth="1.8"
-                  fill="#ffffff"
+                  fill="rgba(37, 99, 235, 0.2)"
                 />
                 <polygon
-                  points="12,6 17,9 17,15 12,18 7,15 7,9"
-                  stroke="#059669"
+                  points="12,6.5 16.8,9.2 16.8,14.8 12,17.5 7.2,14.8 7.2,9.2"
+                  stroke="#fbbf24"
                   strokeWidth="1.5"
-                  fill="#eff6ff"
+                  fill="none"
                 />
-                <circle cx="12" cy="12" r="2.2" fill="#1d4ed8" />
+                <circle cx="12" cy="12" r="2.1" fill="#38bdf8" />
               </svg>
             </div>
-            <div className="brand-text">
-              <div className="brand-title-row">
-                <h1 className="brand-title">{t.brandTitle}</h1>
-                <span className="brand-version">v3.0</span>
-              </div>
+            <div className="brand-meta">
+              <h1 className="brand-title">{t.brandTitle}</h1>
+              <span className="tele-chip cobalt">{t.wasiBadge}</span>
               <p className="brand-subtitle">{t.brandSubtitle}</p>
             </div>
           </div>
 
-          <div className="header-controls">
-            <span className="spec-pill">{t.wasiBadge}</span>
-            <span className="policy-pill">{t.porcelainTag}</span>
+          <div className="masthead-telemetry" aria-label="Live runtime summary">
+            <span className="tele-chip">{t.masthead.isolates}</span>
+            <span className="tele-chip emerald">{t.masthead.zeroLeak}</span>
+            <span className="tele-chip amber">
+              {wasiP50.toFixed(3)} ms {t.masthead.coldStart}
+            </span>
+            <span className="tele-chip">{t.runtimeModeBadge}</span>
+          </div>
+
+          <div className="masthead-actions">
             <button
               type="button"
-              className={`shortcut-trigger ${shortcutsOpen ? 'active' : ''}`}
+              className={`btn ${shortcutsOpen ? 'active' : ''}`}
               onClick={() => setShortcutsOpen((prev) => !prev)}
               aria-expanded={shortcutsOpen}
               aria-label={t.shortcuts.title}
-              title="?"
             >
               {t.shortcuts.triggerLabel}
             </button>
@@ -191,75 +318,195 @@ export default function App() {
             </div>
           </div>
         </div>
-
-        <nav className="nav-rail" aria-label="Sandbox modules">
-          <div className="nav-rail-inner">
-            {TAB_ORDER.map((tabId) => (
-              <button
-                key={tabId}
-                type="button"
-                className={`tab-btn ${activeTab === tabId ? 'active' : ''}`}
-                onClick={() => setActiveTab(tabId)}
-              >
-                <span className="tab-num">{t.tabs[tabId].num}</span>
-                <span>{t.tabs[tabId].label}</span>
-              </button>
-            ))}
-          </div>
-        </nav>
       </header>
 
-      <main className="main-container">
-        <section className="kpi-strip" aria-label="Key telemetry indicators">
-          <div className="kpi-tile">
-            <div className="kpi-label">{t.kpi.activeVaults}</div>
-            <div className="kpi-value cobalt">{fleet.length} / 8</div>
-            <div className="kpi-sub">
-              {preemptedCount} preempt · {flaredCount} OOB trap
-            </div>
-          </div>
-          <div className="kpi-tile emerald">
-            <div className="kpi-label">{t.kpi.pageUnit}</div>
-            <div className="kpi-value">64 KiB / PROT_NONE</div>
-            <div className="kpi-sub">Wasm Linear Page + Hardware Trap</div>
-          </div>
-          <div className="kpi-tile emerald">
-            <div className="kpi-label">{t.kpi.coldStartTarget}</div>
-            <div className="kpi-value emerald">{wasiP50.toFixed(3)} ms</div>
-            <div className="kpi-sub">
-              {baselineBench.wasiSpeedupVsContainer.toFixed(0)}x vs OCI Container
-            </div>
-          </div>
-          <div className="kpi-tile amber">
-            <div className="kpi-label">{t.kpi.guardBoundary}</div>
-            <div className="kpi-value">4 GiB Static</div>
-            <div className="kpi-sub">2 GiB Cranelift Guard Region</div>
-          </div>
-          <div className="kpi-tile crimson">
-            <div className="kpi-label">{t.kpi.zeroLeak}</div>
-            <div className="kpi-value emerald">0 BYTES</div>
-            <div className="kpi-sub">Shared-Nothing WIT ABI</div>
-          </div>
-        </section>
-
-        <Suspense fallback={<div className="porcelain-loader">LOADING MODULE...</div>}>
-          {activeTab === 'vault' && (
-            <TabVaultOverview
-              fleet={fleet}
+      <main>
+        {/* Above-the-Fold Archetype A4 Split Hero: Persistent 3D Corridor + Compact 340px Inspector */}
+        <div className="hero-workspace">
+          <Suspense
+            fallback={
+              <div className="stage-shell" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <span className="tele-chip cobalt">INITIALIZING 3D HYPERVISOR CORRIDOR...</span>
+              </div>
+            }
+          >
+            <HypervisorStage
+              fleet={liveFleet}
               selectedTenantId={selectedTenantId}
               scenario={scenario}
               cameraPreset={cameraPreset}
+              atmosphere={atmosphere}
+              cutawayEnabled={cutawayEnabled}
               orbitPaused={orbitPaused}
               cameraResetToken={cameraResetToken}
-              onCameraPresetChange={setCameraPreset}
-              onToggleOrbitPaused={() => setOrbitPaused((prev) => !prev)}
               onSelectTenant={handleSelectTenant}
               onSelectScenario={handleSelectScenario}
+              onCameraPresetChange={setCameraPreset}
+              onAtmosphereChange={setAtmosphere}
+              onToggleCutaway={handleToggleCutaway}
+              onToggleOrbitPaused={() => setOrbitPaused((prev) => !prev)}
               t={t}
             />
-          )}
-          {activeTab === 'fuel' && (
-            <TabFuelMemory
+          </Suspense>
+
+          {/* Compact 340px Chamber Telemetry & 2x4 Rack Inspector */}
+          <aside className="inspector-rail" aria-label={t.inspector.title}>
+            <div className="inspector-head">
+              <div>
+                <div className="inspector-eyebrow">
+                  {t.inspector.title} · T0{selectedIndex + 1}
+                </div>
+                <h2 className="inspector-tenant-name">{selectedDescriptor.label}</h2>
+              </div>
+              <span
+                className={`status-badge ${
+                  execution.status === 'Completed'
+                    ? 'completed'
+                    : execution.preempted
+                      ? 'preempted'
+                      : 'trapped'
+                }`}
+              >
+                {t.statusLabels[execution.status] ?? execution.status}
+              </span>
+            </div>
+
+            {/* Direct 1-Click Chamber Mutators */}
+            <div className="inspector-actions-grid">
+              <button type="button" className="action-btn cobalt" onClick={handleQuickGrow}>
+                {t.inspector.btnGrow}
+              </button>
+              <button type="button" className="action-btn amber" onClick={handleQuickRogue}>
+                {t.inspector.btnRogue}
+              </button>
+              <button type="button" className="action-btn crimson" onClick={handleQuickOob}>
+                {t.inspector.btnOob}
+              </button>
+              <button type="button" className="action-btn" onClick={handleQuickReset}>
+                {t.inspector.btnReset}
+              </button>
+            </div>
+
+            {/* 4-Cell Live Telemetry Readout */}
+            <div className="tele-grid-2">
+              <div className="tele-card">
+                <div className="tele-card-label">{t.inspector.linearMem}</div>
+                <div className="tele-card-val cobalt">
+                  {execution.memoryReport.currentPages}/{execution.memoryReport.maxPages}p ·{' '}
+                  {Math.round(execution.memoryReport.allocatedBytes / 1024)} KiB
+                </div>
+              </div>
+              <div className="tele-card">
+                <div className="tele-card-label">{t.inspector.fuelBudget}</div>
+                <div
+                  className={`tele-card-val ${
+                    execution.preempted ? 'amber' : 'emerald'
+                  }`}
+                >
+                  {execution.fuelRemaining.toLocaleString('en-US')} /{' '}
+                  {execution.fuelLimit.toLocaleString('en-US')}
+                </div>
+              </div>
+              <div className="tele-card">
+                <div className="tele-card-label">{t.inspector.guardFence}</div>
+                <div
+                  className={`tele-card-val ${
+                    execution.memoryReport.guardBarrierFlared ? 'crimson' : 'emerald'
+                  }`}
+                >
+                  {execution.memoryReport.guardBarrierFlared
+                    ? t.inspector.guardTrapped
+                    : t.inspector.guardArmed}
+                </div>
+              </div>
+              <div className="tele-card">
+                <div className="tele-card-label">{t.inspector.witBitmap}</div>
+                <div className="tele-card-val cobalt">
+                  {bitmap.grantedMaskHex} · {policy.attackSurfaceGrade}
+                </div>
+              </div>
+            </div>
+
+            {/* 2x4 Corridor Chamber Bank Selector */}
+            <div className="bank-section">
+              <div className="bank-title">{t.inspector.bankTitle}</div>
+              <div className="bank-columns">
+                <div className="bank-col">
+                  <div className="bank-col-label">{t.inspector.leftBank}</div>
+                  {leftBank.map((item, idx) => {
+                    const isTrapped = item.execution.memoryReport.guardBarrierFlared;
+                    const isPreempt = item.execution.preempted;
+                    const dotClass = isTrapped ? 'trapped' : isPreempt ? 'preempted' : '';
+                    return (
+                      <button
+                        key={item.descriptor.tenantId}
+                        type="button"
+                        className={`chamber-tile ${
+                          selectedTenantId === item.descriptor.tenantId ? 'selected' : ''
+                        }`}
+                        onClick={() => handleSelectTenant(item.descriptor.tenantId)}
+                      >
+                        <div className="chamber-tile-top">
+                          <span className="chamber-code">T0{idx + 1}</span>
+                          <span className={`chamber-dot ${dotClass}`} />
+                        </div>
+                        <div className="chamber-name">{item.descriptor.label}</div>
+                        <div className="chamber-pages">
+                          {item.execution.memoryReport.currentPages}p ·{' '}
+                          {Math.round(100 - item.execution.fuelUtilizationPercent)}% gas
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="bank-col">
+                  <div className="bank-col-label">{t.inspector.rightBank}</div>
+                  {rightBank.map((item, idx) => {
+                    const isTrapped = item.execution.memoryReport.guardBarrierFlared;
+                    const isPreempt = item.execution.preempted;
+                    const dotClass = isTrapped ? 'trapped' : isPreempt ? 'preempted' : '';
+                    return (
+                      <button
+                        key={item.descriptor.tenantId}
+                        type="button"
+                        className={`chamber-tile ${
+                          selectedTenantId === item.descriptor.tenantId ? 'selected' : ''
+                        }`}
+                        onClick={() => handleSelectTenant(item.descriptor.tenantId)}
+                      >
+                        <div className="chamber-tile-top">
+                          <span className="chamber-code">T0{idx + 5}</span>
+                          <span className={`chamber-dot ${dotClass}`} />
+                        </div>
+                        <div className="chamber-name">{item.descriptor.label}</div>
+                        <div className="chamber-pages">
+                          {item.execution.memoryReport.currentPages}p ·{' '}
+                          {Math.round(100 - item.execution.fuelUtilizationPercent)}% gas
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="jump-workbench-btn"
+              onClick={() => handleJumpWorkbench('wit')}
+            >
+              {t.inspector.jumpWorkbench} -&gt; {t.workbench.panelWit}
+            </button>
+          </aside>
+        </div>
+
+        {/* Below-the-Fold Consolidated Deep Engineering Workbench (ONE lazy chunk deferred post-hero) */}
+        {workbenchReady ? (
+          <Suspense fallback={<div className="workbench-loader">{t.workbench.loading}</div>}>
+            <WorkbenchDeep
+              activePanel={activePanel}
+              onPanelChange={setActivePanel}
               tenantId={selectedTenantId}
               workloadProfile={workloadProfile}
               fuelLimit={fuelLimit}
@@ -268,7 +515,9 @@ export default function App() {
               maxPages={maxPages}
               growDelta={growDelta}
               probeOffsetBytes={probeOffsetBytes}
+              requestedCapabilities={requestedCapabilities}
               execution={execution}
+              policy={policy}
               onTenantChange={handleSelectTenant}
               onWorkloadChange={setWorkloadProfile}
               onFuelLimitChange={setFuelLimit}
@@ -280,32 +529,15 @@ export default function App() {
               onMaxPagesChange={setMaxPages}
               onGrowDeltaChange={setGrowDelta}
               onProbeOffsetChange={setProbeOffsetBytes}
-              t={t}
-            />
-          )}
-          {activeTab === 'wit' && (
-            <TabWitCapabilities
-              tenantId={selectedTenantId}
-              requestedCapabilities={requestedCapabilities}
-              policy={policy}
-              auditCalls={execution.capabilityAudit}
-              onTenantChange={handleSelectTenant}
               onCapabilitiesChange={setRequestedCapabilities}
               t={t}
             />
-          )}
-          {activeTab === 'coldstart' && (
-            <TabColdStartExport
-              tenantId={selectedTenantId}
-              fuelLimit={fuelLimit}
-              epochQuantumUs={epochQuantumUs}
-              initialPages={initialPages}
-              maxPages={maxPages}
-              requestedCapabilities={requestedCapabilities}
-              t={t}
-            />
-          )}
-        </Suspense>
+          </Suspense>
+        ) : (
+          <div className="workbench-section">
+            <div className="workbench-loader">{t.workbench.loading}</div>
+          </div>
+        )}
       </main>
 
       <footer className="app-footer">{t.footerNote}</footer>
@@ -316,7 +548,7 @@ export default function App() {
             <span className="shortcut-popover-title">{t.shortcuts.title}</span>
             <button
               type="button"
-              className="shortcut-close-btn"
+              className="btn"
               onClick={() => setShortcutsOpen(false)}
             >
               {t.shortcuts.closeLabel}

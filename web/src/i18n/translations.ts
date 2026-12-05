@@ -1,46 +1,59 @@
-import type { Locale, TabId } from '../engine/types';
+import type { CameraPreset, LightingAtmosphere, Locale, TabId } from '../engine/types';
 
 export interface Translations {
   brandTitle: string;
   brandSubtitle: string;
   wasiBadge: string;
-  porcelainTag: string;
+  runtimeModeBadge: string;
   tabs: Record<TabId, { num: string; label: string }>;
-  kpi: {
-    activeVaults: string;
-    pageUnit: string;
-    coldStartTarget: string;
-    guardBoundary: string;
+  masthead: {
+    isolates: string;
     zeroLeak: string;
+    coldStart: string;
   };
-  vault: {
-    viewportTitle: string;
-    viewportCaption: string;
-    cameraVault: string;
-    cameraTenant: string;
-    cameraTopDown: string;
+  stage: {
+    cameraLabels: Record<'corridor' | 'macro' | 'bus' | 'topdown', string>;
+    lightingLabels: Record<LightingAtmosphere, string>;
+    cutawayOn: string;
+    cutawayOff: string;
     orbitPause: string;
     orbitResume: string;
-    scenarioLabel: string;
-    scenarioNormal: string;
+    zoomIn: string;
+    zoomOut: string;
+    zoomReset: string;
+    zoomHint: string;
+    scenarioHealthy: string;
     scenarioRogue: string;
     scenarioOob: string;
-    rosterTitle: string;
-    rosterHint: string;
-    inspectorTitle: string;
-    fuelRemaining: string;
-    linearMemory: string;
-    guardStatus: string;
+    hudReady: string;
+  };
+  inspector: {
+    title: string;
+    leftBank: string;
+    rightBank: string;
+    btnGrow: string;
+    btnRogue: string;
+    btnOob: string;
+    btnReset: string;
+    linearMem: string;
+    fuelBudget: string;
+    guardFence: string;
     guardArmed: string;
-    guardFlared: string;
+    guardTrapped: string;
+    witBitmap: string;
     execLatency: string;
-    witImports: string;
-    fallbackTitle: string;
-    fallbackSub: string;
-    hostBusLabel: string;
-    legendIsolated: string;
-    legendPreempted: string;
-    legendOobFlared: string;
+    jumpWorkbench: string;
+    bankTitle: string;
+  };
+  workbench: {
+    eyebrow: string;
+    title: string;
+    sub: string;
+    panelFuel: string;
+    panelWit: string;
+    panelColdStart: string;
+    panelExport: string;
+    loading: string;
   };
   fuel: {
     controlsTitle: string;
@@ -56,10 +69,10 @@ export interface Translations {
     probeGuardBtn: string;
     probeVirtualBtn: string;
     growResultTitle: string;
-    statusLabel: string;
     trapCodeLabel: string;
     instructionsLabel: string;
     fuelUsedLabel: string;
+    guardStatus: string;
     memoryMapTitle: string;
     memoryMapSub: string;
     guardZoneTag: string;
@@ -88,6 +101,10 @@ export interface Translations {
     gradeLabel: string;
     grantedLabel: string;
     hardBlockedLabel: string;
+    bitmapTitle: string;
+    bitmapSafeMask: string;
+    bitmapBlockedMask: string;
+    bitmapInvariant: string;
     egressTitle: string;
     colInterface: string;
     colCategory: string;
@@ -130,9 +147,11 @@ export interface Translations {
     shaLabel: string;
     tabWit: string;
     tabToml: string;
+    tabJson: string;
     copyBtn: string;
     copiedBtn: string;
     downloadBtn: string;
+    printAuditBtn: string;
   };
   statusLabels: Record<string, string>;
   verdictLabels: Record<string, string>;
@@ -152,330 +171,388 @@ export interface Translations {
 export const TRANSLATIONS: Record<Locale, Translations> = {
   en: {
     brandTitle: 'AEGISWASM',
-    brandSubtitle: 'WASI 0.2 Multi-Tenant Edge Sandbox & 3D Memory-Isolation Vault',
-    wasiBadge: 'WASI 0.2.0 COMPONENT MODEL',
-    porcelainTag: 'DENY-BY-DEFAULT · 64 KiB GUARD',
+    brandSubtitle: 'WASI 0.2 Multi-Tenant Micro-VM Isolation Corridor',
+    wasiBadge: 'WASI 0.2.0',
+    runtimeModeBadge: 'DETERMINISTIC TWIN',
     tabs: {
-      vault: { num: '01', label: '3D Isolation Vault' },
-      fuel: { num: '02', label: 'Fuel & Linear Memory' },
-      wit: { num: '03', label: 'WIT Capability Matrix' },
+      vault: { num: '01', label: 'Corridor 3D' },
+      fuel: { num: '02', label: 'Fuel & Memory' },
+      wit: { num: '03', label: 'WIT Matrix' },
       coldstart: { num: '04', label: 'Cold-Start & Export' },
     },
-    kpi: {
-      activeVaults: 'ISOLATED TENANT VAULTS',
-      pageUnit: 'LINEAR PAGE / GUARD',
-      coldStartTarget: 'WASI 0.2 COW COLD-START',
-      guardBoundary: 'STATIC GUARD RESERVATION',
-      zeroLeak: 'CROSS-TENANT LEAKAGE',
+    masthead: {
+      isolates: '8/8 ISOLATES',
+      zeroLeak: '0 B LEAKED',
+      coldStart: 'CoW',
     },
-    vault: {
-      viewportTitle: 'Multi-Tenant 3D Memory-Isolation Vault',
-      viewportCaption: '8 translucent glass tenant vaults orbiting Host Runtime Bus with live cobalt fuel rings and PROT_NONE crimson guard barriers.',
-      cameraVault: 'VAULT',
-      cameraTenant: 'TENANT',
-      cameraTopDown: 'TOP-DOWN',
-      orbitPause: 'Pause Orbit',
-      orbitResume: 'Resume Orbit',
-      scenarioLabel: 'Fault Injection Scenario',
-      scenarioNormal: 'Healthy Fleet',
-      scenarioRogue: 'Inject Rogue Infinite Loop',
-      scenarioOob: 'Trigger OOB Guard-Page Escape',
-      rosterTitle: 'Orbital Tenant Vault Roster (8 Isolates)',
-      rosterHint: 'Select any tenant vault to inspect linear memory pages and lock TENANT camera focus.',
-      inspectorTitle: 'Selected Vault Telemetry',
-      fuelRemaining: 'Fuel Remaining',
-      linearMemory: 'Linear Memory',
-      guardStatus: 'PROT_NONE Guard',
-      guardArmed: 'ARMED (0 B LEAKED)',
-      guardFlared: 'FLARED — OOB TRAPPED',
-      execLatency: 'Execution Time',
-      witImports: 'Granted WIT Imports',
-      fallbackTitle: '2D Architectural Vault Projection (WebGL Unavailable)',
-      fallbackSub: 'Synchronized with exact 8-tenant isolation telemetry, fuel rings, and PROT_NONE guard state.',
-      hostBusLabel: 'HOST RUNTIME BUS',
-      legendIsolated: 'Isolated (Cobalt Fuel)',
-      legendPreempted: 'Fuel Preempted (Amber)',
-      legendOobFlared: 'OOB Guard Flared (Crimson)',
+    stage: {
+      cameraLabels: {
+        corridor: 'Corridor Hero',
+        macro: 'Chamber Macro',
+        bus: 'WIT Bus',
+        topdown: 'Top-Down',
+      },
+      lightingLabels: {
+        obsidian: 'Obsidian Lab',
+        cleanroom: 'Cleanroom Noon',
+        thermal: 'Thermal Audit',
+      },
+      cutawayOn: 'Cutaway ON',
+      cutawayOff: 'Cutaway',
+      orbitPause: 'Pause',
+      orbitResume: 'Resume',
+      zoomIn: '+',
+      zoomOut: '-',
+      zoomReset: 'Reset',
+      zoomHint: 'Ctrl+Scroll Zoom',
+      scenarioHealthy: 'Healthy Fleet',
+      scenarioRogue: 'Rogue Spin-Loop',
+      scenarioOob: 'OOB Escape Probe',
+      hudReady: 'WASI 0.2 ISOLATION ACTIVE',
+    },
+    inspector: {
+      title: 'Chamber Telemetry',
+      leftBank: 'Left Bank (T01-T04)',
+      rightBank: 'Right Bank (T05-T08)',
+      btnGrow: '+2p Grow',
+      btnRogue: 'Rogue Loop',
+      btnOob: 'OOB Probe',
+      btnReset: 'Reset Cell',
+      linearMem: 'Linear Memory',
+      fuelBudget: 'Fuel Budget',
+      guardFence: 'PROT_NONE Guard',
+      guardArmed: 'ARMED · 0 B LEAK',
+      guardTrapped: 'TRAPPED · 0 B LEAK',
+      witBitmap: 'WIT Cap Bitmap',
+      execLatency: 'Exec Time',
+      jumpWorkbench: 'Deep Workbench',
+      bankTitle: '2x4 Isolation Bay Rack',
+    },
+    workbench: {
+      eyebrow: 'WASI PREVIEW 2 · .NET 10 PARITY ENGINE',
+      title: 'Hypervisor Diagnostics & Verification Workbench',
+      sub: 'Live 64 KiB linear memory pages, deterministic fuel-gas preemption, 10-bit WIT capability bitmap enforcement, and CoW snapshot packing benchmarks.',
+      panelFuel: 'Fuel & Linear Memory',
+      panelWit: 'WIT Capability Matrix',
+      panelColdStart: 'Cold-Start Benchmark',
+      panelExport: 'WIT / TOML & A4 Audit',
+      loading: 'LOADING WORKBENCH...',
     },
     fuel: {
-      controlsTitle: 'Deterministic Fuel-Metering & Linear Memory Controls',
-      tenantLabel: 'Target Tenant Vault',
-      workloadLabel: 'Wasm Component Workload',
+      controlsTitle: 'Fuel-Metering & Linear Memory Debugger',
+      tenantLabel: 'Target Chamber',
+      workloadLabel: 'Wasm Workload Profile',
       fuelLimitLabel: 'Fuel Gas Ceiling (instructions)',
       epochQuantumLabel: 'Epoch Interruption Tick (us)',
       initialPagesLabel: 'Initial Linear Pages (64 KiB)',
-      maxPagesLabel: 'Max Memory Ceiling (pages)',
+      maxPagesLabel: 'Max Ceiling (pages)',
       growDeltaLabel: 'Simulate memory.grow(delta)',
-      probeOffsetLabel: 'Memory Probe Address (bytes)',
+      probeOffsetLabel: 'Memory Probe Offset (bytes)',
       probeSafeBtn: 'In-Bounds Heap',
-      probeGuardBtn: 'Strike PROT_NONE Guard',
-      probeVirtualBtn: 'Exceed 4 GiB Fence',
-      growResultTitle: 'WebAssembly memory.grow() Verification',
-      statusLabel: 'Execution Verdict',
-      trapCodeLabel: 'Deterministic Trap Code',
-      instructionsLabel: 'Instructions Executed',
-      fuelUsedLabel: 'Fuel Consumed / Budget',
-      memoryMapTitle: '64 KiB Linear Memory Page Layout & Hardware Guard Zone',
-      memoryMapSub: 'Each cell equals one 64 KiB Wasm page. Final hatched crimson cell enforces unmapped PROT_NONE OOB trapping.',
+      probeGuardBtn: 'Strike PROT_NONE',
+      probeVirtualBtn: 'Exceed 4 GiB',
+      growResultTitle: 'memory.grow() Sentinel Verification',
+      trapCodeLabel: 'Trap Code',
+      instructionsLabel: 'Instructions',
+      fuelUsedLabel: 'Fuel Burned',
+      guardStatus: 'Guard Verdict',
+      memoryMapTitle: '64 KiB Linear Memory Map & PROT_NONE Guard',
+      memoryMapSub: 'Each block equals 65,536 bytes. Hatched crimson tail page enforces zero-leak hardware OOB trapping.',
       guardZoneTag: 'PROT_NONE 64 KiB GUARD',
-      chartTitle: 'Fuel Burn vs Instruction Steps Curve',
-      chartSub: 'Deterministic Cranelift basic-block gas accounting with hard preemption threshold.',
-      chartXAxis: 'Execution Steps (Basic-Block Checkpoints)',
-      chartYAxis: 'Cumulative Fuel Consumed',
-      chartFuelCeiling: 'Fuel Limit Ceiling',
+      chartTitle: 'Fuel Burn vs Instruction Steps',
+      chartSub: 'Deterministic Cranelift basic-block fuel metering with hard preemption ceiling.',
+      chartXAxis: 'Execution Steps',
+      chartYAxis: 'Cumulative Fuel',
+      chartFuelCeiling: 'Fuel Ceiling',
       chartPreemptMarker: 'OUT_OF_FUEL PREEMPT',
       chartOobMarker: 'PROT_NONE OOB TRAP',
       traceTableTitle: 'Execution Checkpoint Trace',
       colStep: 'Step',
       colInst: 'Instructions',
-      colFuel: 'Fuel Burned',
+      colFuel: 'Burned',
       colRemaining: 'Remaining',
-      colEvent: 'Runtime Event',
+      colEvent: 'Event',
     },
     wit: {
-      policyTitle: 'WASI 0.2 Component Model — Deny-by-Default Capability Matrix',
-      policySub: 'Zero ambient authority. Unrequested interfaces remain unlinked; host filesystem, raw TCP sockets, syscalls, and cross-tenant IPC are hard-blocked.',
-      tenantSelect: 'Policy Subject Tenant',
-      presetMinimal: 'Pure Compute (0 Imports)',
-      presetStandard: 'Standard Edge Plugin',
-      presetHostileProbe: 'Simulate Hostile Manifest Probe',
+      policyTitle: 'Deny-by-Default WIT Capability Matrix',
+      policySub: 'Zero ambient authority. Critical host surfaces (FS, raw TCP, exec-syscall, cross-tenant IPC) are masked out by hardware policy.',
+      tenantSelect: 'Subject Tenant',
+      presetMinimal: 'Pure Compute (0)',
+      presetStandard: 'Standard Edge (6)',
+      presetHostileProbe: 'Hostile Probe',
       scoreLabel: 'Isolation Score',
-      gradeLabel: 'Surface Grade',
-      grantedLabel: 'Scoped Grants',
-      hardBlockedLabel: 'Hard-Blocked Surfaces',
-      egressTitle: 'Pinned TLS 1.3 Egress Allowlist (RFC1918 & Loopback Blocked)',
-      colInterface: 'WIT Interface Identifier',
+      gradeLabel: 'Grade',
+      grantedLabel: 'Granted',
+      hardBlockedLabel: 'Blocked',
+      bitmapTitle: '10-Bit Least-Privilege Capability Bitmap',
+      bitmapSafeMask: 'Safe Mask 0x03F',
+      bitmapBlockedMask: 'Blocked Mask 0x3C0',
+      bitmapInvariant: 'ZERO CRITICAL LEAKAGE',
+      egressTitle: 'Pinned TLS 1.3 Egress Allowlist',
+      colInterface: 'WIT Interface',
       colCategory: 'Domain',
       colRisk: 'Risk',
-      colAction: 'Tenant Manifest Request',
+      colAction: 'Manifest Toggle',
       colVerdict: 'Linker Verdict',
-      colConstraint: 'Enforced Sandbox Scope',
-      btnGrant: 'Grant Import',
+      colConstraint: 'Enforced Scope',
+      btnGrant: 'Grant',
       btnRevoke: 'Revoke',
       btnProbeBlocked: 'Probe Escape',
       btnClearProbe: 'Clear Probe',
-      auditTitle: 'Runtime WIT Canonical ABI Call Audit',
+      auditTitle: 'Canonical ABI Call Audit',
       auditEmpty: 'No capability calls audited yet.',
     },
     coldstart: {
-      benchTitle: 'Cold-Start Snapshot Latency & Edge Density Benchmark',
-      benchSub: 'Deterministic latency comparison across WASI 0.2 CoW Snapshot (< 0.45ms), V8 Isolate, Firecracker MicroVM (~12ms), and OCI Container (~180ms).',
-      tenantsSlider: 'Concurrent Tenant Fleet',
-      moduleSizeSlider: 'Wasm Component Binary Size (KiB)',
-      snapshotToggle: 'Copy-on-Write Memory Snapshot',
-      snapshotOn: 'ENABLED (CoW Pre-Init)',
+      benchTitle: 'CoW Cold-Start & 16 GiB Packing Benchmark',
+      benchSub: 'Deterministic latency and memory-density comparison across WASI 0.2 CoW Snapshot, V8 Isolate, Firecracker MicroVM, and OCI Container.',
+      tenantsSlider: 'Concurrent Tenants',
+      moduleSizeSlider: 'Wasm Binary Size (KiB)',
+      snapshotToggle: 'CoW Memory Snapshot',
+      snapshotOn: 'ENABLED (CoW)',
       snapshotOff: 'DISABLED (Cold AOT)',
-      speedupFirecracker: 'SPEEDUP VS FIRECRACKER',
-      speedupContainer: 'SPEEDUP VS CONTAINER',
-      ramSaved: 'RAM SAVED VS CONTAINER',
-      sub450BadgePass: 'TARGET MET: WASI 0.2 < 0.45ms',
-      sub450BadgeWarn: 'COLD AOT MODE (> 0.45ms)',
-      chartTitle: 'Cold-Start P50 / P99 Latency Comparison (Log Scale, ms)',
-      chartSub: 'Lower is faster. WASI 0.2 CoW snapshot boots in sub-millisecond edge budgets.',
-      colRuntime: 'Isolation Runtime',
-      colBoundary: 'Security Boundary',
+      speedupFirecracker: 'VS FIRECRACKER',
+      speedupContainer: 'VS OCI CONTAINER',
+      ramSaved: 'RAM SAVED VS OCI',
+      sub450BadgePass: 'TARGET MET < 0.45ms',
+      sub450BadgeWarn: 'COLD AOT MODE',
+      chartTitle: 'Cold-Start P50 / P99 Latency (Log Scale, ms)',
+      chartSub: 'Lower is faster. Sub-millisecond WASI 0.2 CoW edge isolation.',
+      colRuntime: 'Runtime',
+      colBoundary: 'Isolation Boundary',
       colP50: 'P50 (ms)',
       colP99: 'P99 (ms)',
       colMem: 'RAM / Tenant',
-      colDensity: 'Max / 16 GiB Node',
+      colDensity: 'Max / 16 GiB',
       colFleetMs: 'Fleet Launch (ms)',
-      exportTitle: 'WIT 0.2.0 Contract & Wasmtime Production TOML Exporter',
-      exportSub: 'Deterministic configuration artifacts synchronized with your current tenant fuel, linear memory, and WIT capability grants.',
-      namespaceLabel: 'WIT Package Namespace',
+      exportTitle: 'WIT IDL, Wasmtime TOML, JSON Policy & A4 Audit',
+      exportSub: 'Deterministic deployment manifests synchronized with live chamber fuel, linear pages, and WIT bitmap grants.',
+      namespaceLabel: 'WIT Namespace',
       shaLabel: 'Config SHA-256 Digest',
-      tabWit: 'world.wit (WASI 0.2)',
-      tabToml: 'wasmtime-sandbox.toml',
-      copyBtn: 'Copy Source',
+      tabWit: 'world.wit',
+      tabToml: 'wasmtime.toml',
+      tabJson: 'policy.json',
+      copyBtn: 'Copy',
       copiedBtn: 'Copied',
-      downloadBtn: 'Download File',
+      downloadBtn: 'Download',
+      printAuditBtn: 'A4 Audit PDF',
     },
     statusLabels: {
-      Completed: 'COMPLETED',
-      PreemptedOutOfFuel: 'FUEL PREEMPTED',
-      TrappedGuardPageOob: 'OOB GUARD TRAPPED',
-      TrappedCapabilityDenied: 'WIT CAP DENIED',
+      Completed: 'ISOLATED',
+      PreemptedOutOfFuel: 'FUEL PREEMPT',
+      TrappedGuardPageOob: 'OOB TRAPPED',
+      TrappedCapabilityDenied: 'WIT DENIED',
     },
     verdictLabels: {
-      GrantedScoped: 'GRANTED SCOPED',
-      DeniedByDefault: 'DENIED DEFAULT',
+      GrantedScoped: 'GRANTED',
+      DeniedByDefault: 'DENIED',
       HardBlockedByPolicy: 'HARD BLOCKED',
-      HardBlockedViolation: 'BLOCKED VIOLATION',
+      HardBlockedViolation: 'BLOCKED PROBE',
       DeniedUnknownInterface: 'UNKNOWN DENIED',
     },
-    footerNote: 'AegisWasm v3.0 — .NET 10 Minimal API + WASI 0.2 Deterministic Twin · Zero-Trust Edge Isolation',
+    footerNote: 'AegisWasm — WASI 0.2 Multi-Tenant Edge Sandbox · .NET 10 Parity Engine · 0 B Cross-Tenant Leakage',
     shortcuts: {
       triggerLabel: 'KEYS ?',
-      title: 'STUDIO KEYBOARD SHORTCUTS',
+      title: 'STUDIO SHORTCUTS',
       closeLabel: 'ESC',
-      tabsDesc: 'Switch sandbox modules (01-04)',
-      spaceDesc: 'Play / Pause 3D vault orbit',
-      resetDesc: 'Smooth reset 3D vault camera',
-      langDesc: 'Toggle EN / VI language',
+      tabsDesc: 'Switch workbench labs (1-4)',
+      spaceDesc: 'Pause / Resume 3D motion',
+      resetDesc: 'Reset 3D corridor camera',
+      langDesc: 'Switch EN / VI locale',
       helpDesc: 'Toggle shortcut legend',
     },
   },
   vi: {
     brandTitle: 'AEGISWASM',
-    brandSubtitle: 'Sandbox WASI 0.2 Đa Khách Hàng & Kho Cách Ly Bộ Nhớ 3D',
-    wasiBadge: 'MÔ HÌNH THÀNH PHẦN WASI 0.2.0',
-    porcelainTag: 'MẶC ĐỊNH TỪ CHỐI · TRANG BẢO VỆ 64 KiB',
+    brandSubtitle: 'Hành Lang Cách Ly Micro-VM Đa Khách Hàng WASI 0.2',
+    wasiBadge: 'WASI 0.2.0',
+    runtimeModeBadge: 'BẢN SAO XÁC ĐỊNH',
     tabs: {
-      vault: { num: '01', label: 'Kho Cách Ly 3D' },
-      fuel: { num: '02', label: 'Nhiên Liệu & Bộ Nhớ' },
-      wit: { num: '03', label: 'Ma Trận Quyền WIT' },
-      coldstart: { num: '04', label: 'Khởi Động & Xuất Cấu Hình' },
+      vault: { num: '01', label: 'Hành Lang 3D' },
+      fuel: { num: '02', label: 'Nhiên Liệu & RAM' },
+      wit: { num: '03', label: 'Ma Trận WIT' },
+      coldstart: { num: '04', label: 'Khởi Động & Xuất' },
     },
-    kpi: {
-      activeVaults: 'KHO TENANT ĐANG CÁCH LY',
-      pageUnit: 'TRANG TUYẾN TÍNH / GUARD',
-      coldStartTarget: 'KHỞI ĐỘNG LẠNH WASI 0.2',
-      guardBoundary: 'VÙNG ĐỆM ẢO TĨNH',
-      zeroLeak: 'RÒ RỈ CHÉO TENANT',
+    masthead: {
+      isolates: '8/8 BUỒNG',
+      zeroLeak: '0 B RÒ RỈ',
+      coldStart: 'CoW',
     },
-    vault: {
-      viewportTitle: 'Kho Cách Ly Bộ Nhớ 3D Đa Khách Hàng',
-      viewportCaption: '8 kho thủy tinh mờ của tenant quay quanh Trục Runtime Máy Chủ với vòng nhiên liệu xanh coban và lá chắn bảo vệ đỏ thẫm PROT_NONE.',
-      cameraVault: 'TOÀN CẢNH',
-      cameraTenant: 'CẬN TENANT',
-      cameraTopDown: 'TỪ TRÊN',
-      orbitPause: 'Dừng Xoay',
-      orbitResume: 'Tiếp Tục Xoay',
-      scenarioLabel: 'Kịch Bản Tiêm Lỗi & Tấn Công',
-      scenarioNormal: 'Đội Hình Ổn Định',
-      scenarioRogue: 'Tiêm Vòng Lặp Vô Hạn',
-      scenarioOob: 'Kích Hoạt Vượt Biên OOB',
-      rosterTitle: 'Danh Sách 8 Kho Tenant Quỹ Đạo',
-      rosterHint: 'Chọn bất kỳ kho tenant nào để kiểm tra trang bộ nhớ 64 KiB và khóa góc nhìn CẬN TENANT.',
-      inspectorTitle: 'Thông Số Kho Đang Chọn',
-      fuelRemaining: 'Nhiên Liệu Còn Lại',
-      linearMemory: 'Bộ Nhớ Tuyến Tính',
-      guardStatus: 'Lá Chắn PROT_NONE',
-      guardArmed: 'SẴN SÀNG (0 B RÒ RỈ)',
-      guardFlared: 'KÍCH HOẠT — CHẶN OOB',
-      execLatency: 'Thời Gian Thực Thi',
-      witImports: 'Quyền WIT Được Cấp',
-      fallbackTitle: 'Sơ Đồ Kho Cách Ly 2D (WebGL Không Khả Dụng)',
-      fallbackSub: 'Đồng bộ trực tiếp với thông số 8 kho tenant, vòng nhiên liệu và trạng thái lá chắn PROT_NONE.',
-      hostBusLabel: 'TRỤC RUNTIME MÁY CHỦ',
-      legendIsolated: 'Cách Ly An Toàn (Xanh Coban)',
-      legendPreempted: 'Ngắt Hết Nhiên Liệu (Vàng Hổ Phách)',
-      legendOobFlared: 'Chặn Vượt Biên OOB (Đỏ Thẫm)',
+    stage: {
+      cameraLabels: {
+        corridor: 'Hành Lang',
+        macro: 'Cận Buồng',
+        bus: 'Trục WIT',
+        topdown: 'Từ Trên',
+      },
+      lightingLabels: {
+        obsidian: 'Lab Tối',
+        cleanroom: 'Phòng Sạch',
+        thermal: 'Nhiệt Ánh',
+      },
+      cutawayOn: 'Mặt Cắt BẬT',
+      cutawayOff: 'Mặt Cắt',
+      orbitPause: 'Dừng',
+      orbitResume: 'Chạy',
+      zoomIn: '+',
+      zoomOut: '-',
+      zoomReset: 'Đặt Lại',
+      zoomHint: 'Ctrl+Cuộn Phóng',
+      scenarioHealthy: 'Đội Ổn Định',
+      scenarioRogue: 'Vòng Lặp Vô Hạn',
+      scenarioOob: 'Thử Vượt Biên OOB',
+      hudReady: 'CÁCH LY WASI 0.2 HOẠT ĐỘNG',
+    },
+    inspector: {
+      title: 'Thông Số Buồng',
+      leftBank: 'Dãy Trái (T01-T04)',
+      rightBank: 'Dãy Phải (T05-T08)',
+      btnGrow: '+2 Trang',
+      btnRogue: 'Vòng Lặp',
+      btnOob: 'Bẫy OOB',
+      btnReset: 'Khôi Phục',
+      linearMem: 'Bộ Nhớ 64 KiB',
+      fuelBudget: 'Nhiên Liệu',
+      guardFence: 'Rào PROT_NONE',
+      guardArmed: 'SẴN SÀNG · 0 B',
+      guardTrapped: 'ĐÃ BẪY · 0 B',
+      witBitmap: 'Mặt Nạ Quyền',
+      execLatency: 'Thời Gian',
+      jumpWorkbench: 'Bàn Kỹ Thuật',
+      bankTitle: 'Khung 2x4 Buồng Cách Ly',
+    },
+    workbench: {
+      eyebrow: 'WASI PREVIEW 2 · ĐỐI SOÁT .NET 10',
+      title: 'Bàn Kiểm Chứng & Chẩn Đoán Hypervisor',
+      sub: 'Kiểm tra trang bộ nhớ 64 KiB, ngắt hết nhiên liệu xác định, mặt nạ bit quyền WIT 10-bit và đo mật độ khởi động lạnh CoW.',
+      panelFuel: 'Nhiên Liệu & Bộ Nhớ',
+      panelWit: 'Ma Trận Quyền WIT',
+      panelColdStart: 'Đo Khởi Động Lạnh',
+      panelExport: 'Xuất WIT / A4 PDF',
+      loading: 'ĐANG TẢI BÀN KỸ THUẬT...',
     },
     fuel: {
-      controlsTitle: 'Điều Khiển Đo Nhiên Liệu & Bộ Nhớ Tuyến Tính',
-      tenantLabel: 'Kho Tenant Mục Tiêu',
-      workloadLabel: 'Tải Ứng Dụng Wasm Component',
-      fuelLimitLabel: 'Trần Nhiên Liệu Gas (lệnh)',
+      controlsTitle: 'Điều Khiển Nhiên Liệu & Bộ Nhớ Tuyến Tính',
+      tenantLabel: 'Buồng Mục Tiêu',
+      workloadLabel: 'Hồ Sơ Tải Wasm',
+      fuelLimitLabel: 'Trần Nhiên Liệu (lệnh)',
       epochQuantumLabel: 'Chu Kỳ Ngắt Epoch (us)',
-      initialPagesLabel: 'Số Trang Khởi Tạo (64 KiB)',
-      maxPagesLabel: 'Trần Bộ Nhớ Tối Đa (trang)',
-      growDeltaLabel: 'Mô Phỏng memory.grow(delta)',
-      probeOffsetLabel: 'Địa Chỉ Thăm Dò Bộ Nhớ (byte)',
-      probeSafeBtn: 'Vùng Heap Hợp Lệ',
-      probeGuardBtn: 'Chạm Trang PROT_NONE',
-      probeVirtualBtn: 'Vượt Rào 4 GiB',
-      growResultTitle: 'Kiểm Chứng Lệnh WebAssembly memory.grow()',
-      statusLabel: 'Kết Quả Thực Thi',
-      trapCodeLabel: 'Mã Bẫy Xác Định (Trap)',
-      instructionsLabel: 'Số Lệnh Đã Thực Thi',
-      fuelUsedLabel: 'Nhiên Liệu Đã Dùng / Trần',
-      memoryMapTitle: 'Bản Đồ Trang Bộ Nhớ Tuyến Tính 64 KiB & Vùng Bảo Vệ Phần Cứng',
-      memoryMapSub: 'Mỗi ô là một trang Wasm 64 KiB. Ô sọc đỏ cuối cùng là trang PROT_NONE không ánh xạ nhằm bẫy mọi truy cập vượt biên OOB.',
-      guardZoneTag: 'TRANG BẢO VỆ PROT_NONE 64 KiB',
-      chartTitle: 'Đường Cong Tiêu Hao Nhiên Liệu Theo Bước Lệnh',
-      chartSub: 'Hạch toán gas xác định ở từng khối cơ bản Cranelift kèm ngưỡng ngắt ưu tiên cứng.',
-      chartXAxis: 'Các Bước Thực Thi (Điểm Kiểm Soát)',
-      chartYAxis: 'Tổng Nhiên Liệu Tiêu Hao',
-      chartFuelCeiling: 'Ngưỡng Trần Nhiên Liệu',
-      chartPreemptMarker: 'NGẮT HẾT NHIÊN LIỆU',
+      initialPagesLabel: 'Trang Khởi Tạo (64 KiB)',
+      maxPagesLabel: 'Trần Trang Tối Đa',
+      growDeltaLabel: 'Mô Phỏng memory.grow',
+      probeOffsetLabel: 'Địa Chỉ Thăm Dò (byte)',
+      probeSafeBtn: 'Heap Hợp Lệ',
+      probeGuardBtn: 'Chạm PROT_NONE',
+      probeVirtualBtn: 'Vượt 4 GiB',
+      growResultTitle: 'Kiểm Chứng memory.grow()',
+      trapCodeLabel: 'Mã Bẫy',
+      instructionsLabel: 'Số Lệnh',
+      fuelUsedLabel: 'Đã Dùng',
+      guardStatus: 'Phán Quyết',
+      memoryMapTitle: 'Bản Đồ Trang 64 KiB & Rào PROT_NONE',
+      memoryMapSub: 'Mỗi ô tương ứng 65.536 byte. Ô sọc đỏ cuối cùng bẫy cứng mọi truy cập vượt biên OOB với 0 byte rò rỉ.',
+      guardZoneTag: 'RÀO PROT_NONE 64 KiB',
+      chartTitle: 'Đường Cong Tiêu Hao Nhiên Liệu',
+      chartSub: 'Hạch toán gas xác định ở từng khối Cranelift với ngưỡng ngắt cứng.',
+      chartXAxis: 'Bước Thực Thi',
+      chartYAxis: 'Nhiên Liệu Tích Lũy',
+      chartFuelCeiling: 'Trần Gas',
+      chartPreemptMarker: 'NGẮT HẾT GAS',
       chartOobMarker: 'BẪY OOB PROT_NONE',
-      traceTableTitle: 'Nhật Ký Điểm Kiểm Soát Thực Thi',
+      traceTableTitle: 'Nhật Ký Điểm Kiểm Soát',
       colStep: 'Bước',
       colInst: 'Số Lệnh',
       colFuel: 'Đã Dùng',
       colRemaining: 'Còn Lại',
-      colEvent: 'Sự Kiện Runtime',
+      colEvent: 'Sự Kiện',
     },
     wit: {
-      policyTitle: 'Mô Hình Thành Phần WASI 0.2 — Ma Trận Quyền Mặc Định Từ Chối',
-      policySub: 'Không có quyền mặc định. Giao diện không yêu cầu sẽ không được liên kết; tệp máy chủ, socket TCP thô, syscall và IPC chéo bị chặn cứng.',
-      tenantSelect: 'Tenant Áp Dụng Chính Sách',
-      presetMinimal: 'Thuần Tính Toán (0 Quyền)',
-      presetStandard: 'Plugin Biên Chuẩn',
-      presetHostileProbe: 'Mô Phỏng Manifest Xâm Nhập',
+      policyTitle: 'Ma Trận Quyền WIT Mặc Định Từ Chối',
+      policySub: 'Không quyền mặc định. Bề mặt máy chủ (tệp, TCP thô, syscall, IPC chéo) bị mặt nạ phần cứng chặn tuyệt đối.',
+      tenantSelect: 'Tenant Áp Dụng',
+      presetMinimal: 'Thuần Tính (0)',
+      presetStandard: 'Biên Chuẩn (6)',
+      presetHostileProbe: 'Thử Xâm Nhập',
       scoreLabel: 'Điểm Cách Ly',
-      gradeLabel: 'Hạng Bề Mặt',
-      grantedLabel: 'Quyền Đã Cấp',
-      hardBlockedLabel: 'Bề Mặt Chặn Cứng',
-      egressTitle: 'Danh Sách Đích TLS 1.3 Cho Phép (Chặn RFC1918 & Loopback)',
-      colInterface: 'Định Danh Giao Diện WIT',
+      gradeLabel: 'Hạng',
+      grantedLabel: 'Đã Cấp',
+      hardBlockedLabel: 'Chặn Cứng',
+      bitmapTitle: 'Mặt Nạ Bit Quyền Tối Thiểu 10-Bit',
+      bitmapSafeMask: 'Mặt Nạ An Toàn 0x03F',
+      bitmapBlockedMask: 'Mặt Nạ Chặn 0x3C0',
+      bitmapInvariant: '0 BIT NGUY HIỂM LỌT QUA',
+      egressTitle: 'Danh Sách Đích TLS 1.3 Cho Phép',
+      colInterface: 'Giao Diện WIT',
       colCategory: 'Nhóm',
-      colRisk: 'Rủi Ro',
+      colRisk: 'Mức Rủi Ro',
       colAction: 'Yêu Cầu Manifest',
-      colVerdict: 'Phán Quyết Linker',
-      colConstraint: 'Ràng Buộc Phạm Vi Sandbox',
-      btnGrant: 'Cấp Quyền',
+      colVerdict: 'Phán Quyết',
+      colConstraint: 'Phạm Vi Sandbox',
+      btnGrant: 'Cấp',
       btnRevoke: 'Thu Hồi',
-      btnProbeBlocked: 'Thử Xâm Nhập',
+      btnProbeBlocked: 'Thử Vượt',
       btnClearProbe: 'Gỡ Thử',
-      auditTitle: 'Nhật Ký Kiểm Toán Gọi ABI Chuẩn WIT',
-      auditEmpty: 'Chưa có cuộc gọi quyền nào được kiểm toán.',
+      auditTitle: 'Kiểm Toán Gọi ABI Chuẩn WIT',
+      auditEmpty: 'Chưa có cuộc gọi nào.',
     },
     coldstart: {
-      benchTitle: 'Đo Hiệu Năng Khởi Động Lạnh Snapshot & Mật Độ Nút Biên',
-      benchSub: 'So sánh độ trễ xác định giữa WASI 0.2 CoW Snapshot (< 0.45ms), V8 Isolate, Firecracker MicroVM (~12ms) và OCI Container (~180ms).',
-      tenantsSlider: 'Số Lượng Tenant Đồng Thời',
-      moduleSizeSlider: 'Kích Thước Nhị Phân Wasm (KiB)',
-      snapshotToggle: 'Ảnh Chụp Bộ Nhớ Copy-on-Write',
-      snapshotOn: 'BẬT (CoW Khởi Tạo Sẵn)',
-      snapshotOff: 'TẮT (Khởi Động AOT Lạnh)',
-      speedupFirecracker: 'NHANH HƠN FIRECRACKER',
-      speedupContainer: 'NHANH HƠN CONTAINER',
-      ramSaved: 'TIẾT KIỆM RAM SO VỚI CONTAINER',
-      sub450BadgePass: 'ĐẠT MỤC TIÊU: WASI 0.2 < 0.45ms',
-      sub450BadgeWarn: 'CHẾ ĐỘ AOT LẠNH (> 0.45ms)',
-      chartTitle: 'So Sánh Độ Trễ Khởi Động Lạnh P50 / P99 (Thang Log, ms)',
-      chartSub: 'Thấp hơn là nhanh hơn. WASI 0.2 CoW đạt ngưỡng dưới nửa mili-giây tại biên.',
-      colRuntime: 'Môi Trường Cách Ly',
-      colBoundary: 'Ranh Giới Bảo Mật',
+      benchTitle: 'Đo Khởi Động Lạnh CoW & Mật Độ 16 GiB',
+      benchSub: 'So sánh độ trễ và mật độ RAM giữa WASI 0.2 CoW Snapshot, V8 Isolate, Firecracker MicroVM và OCI Container.',
+      tenantsSlider: 'Số Tenant Đồng Thời',
+      moduleSizeSlider: 'Cỡ Nhị Phân Wasm (KiB)',
+      snapshotToggle: 'Ảnh Chụp Bộ Nhớ CoW',
+      snapshotOn: 'BẬT (CoW)',
+      snapshotOff: 'TẮT (AOT Lạnh)',
+      speedupFirecracker: 'SO VỚI FIRECRACKER',
+      speedupContainer: 'SO VỚI CONTAINER',
+      ramSaved: 'RAM TIẾT KIỆM',
+      sub450BadgePass: 'ĐẠT < 0.45ms',
+      sub450BadgeWarn: 'CHẾ ĐỘ AOT LẠNH',
+      chartTitle: 'So Sánh Độ Trễ P50 / P99 (Thang Log, ms)',
+      chartSub: 'Thấp hơn là nhanh hơn. WASI 0.2 CoW đạt ngưỡng dưới nửa mili-giây.',
+      colRuntime: 'Môi Trường',
+      colBoundary: 'Ranh Giới Cách Ly',
       colP50: 'P50 (ms)',
       colP99: 'P99 (ms)',
       colMem: 'RAM / Tenant',
-      colDensity: 'Tối Đa / Nút 16 GiB',
+      colDensity: 'Tối Đa / 16 GiB',
       colFleetMs: 'Khởi Động Đội (ms)',
-      exportTitle: 'Trình Xuất Hợp Đồng WIT 0.2.0 & Cấu Hình Wasmtime TOML',
-      exportSub: 'Tạo cấu hình xác định đồng bộ trực tiếp với hạn mức nhiên liệu, trang bộ nhớ tuyến tính và ma trận quyền WIT hiện tại.',
-      namespaceLabel: 'Không Gian Tên Gói WIT',
-      shaLabel: 'Mã Băm SHA-256 Cấu Hình',
-      tabWit: 'world.wit (WASI 0.2)',
-      tabToml: 'wasmtime-sandbox.toml',
-      copyBtn: 'Sao Chép Mã',
-      copiedBtn: 'Đã Sao Chép',
-      downloadBtn: 'Tải Tệp Về',
+      exportTitle: 'Xuất WIT IDL, Wasmtime TOML, JSON & Báo Cáo A4',
+      exportSub: 'Cấu hình triển khai xác định đồng bộ với hạn mức nhiên liệu, bộ nhớ và mặt nạ quyền WIT.',
+      namespaceLabel: 'Không Gian Tên WIT',
+      shaLabel: 'Mã Băm SHA-256',
+      tabWit: 'world.wit',
+      tabToml: 'wasmtime.toml',
+      tabJson: 'policy.json',
+      copyBtn: 'Sao Chép',
+      copiedBtn: 'Đã Chép',
+      downloadBtn: 'Tải Về',
+      printAuditBtn: 'Báo Cáo A4 PDF',
     },
     statusLabels: {
-      Completed: 'HOÀN TẤT',
-      PreemptedOutOfFuel: 'NGẮT HẾT NHIÊN LIỆU',
-      TrappedGuardPageOob: 'BẪY BẢO VỆ OOB',
-      TrappedCapabilityDenied: 'TỪ CHỐI QUYỀN WIT',
+      Completed: 'CÁCH LY',
+      PreemptedOutOfFuel: 'NGẮT GAS',
+      TrappedGuardPageOob: 'BẪY OOB',
+      TrappedCapabilityDenied: 'TỪ CHỐI WIT',
     },
     verdictLabels: {
-      GrantedScoped: 'CẤP PHẠM VI HẸP',
-      DeniedByDefault: 'MẶC ĐỊNH TỪ CHỐI',
+      GrantedScoped: 'ĐÃ CẤP',
+      DeniedByDefault: 'TỪ CHỐI',
       HardBlockedByPolicy: 'CHẶN CỨNG',
-      HardBlockedViolation: 'VI PHẠM BỊ CHẶN',
-      DeniedUnknownInterface: 'TỪ CHỐI LẠ',
+      HardBlockedViolation: 'CHẶN XÂM NHẬP',
+      DeniedUnknownInterface: 'CHẶN LẠ',
     },
-    footerNote: 'AegisWasm v3.0 — .NET 10 Minimal API + Bản Sao Xác Định WASI 0.2 · Cách Ly Biên Zero-Trust',
+    footerNote: 'AegisWasm — Sandbox Biên Đa Khách Hàng WASI 0.2 · Đối Soát .NET 10 · 0 B Rò Rỉ Chéo',
     shortcuts: {
       triggerLabel: 'PHÍM ?',
-      title: 'PHÍM TẮT ĐIỀU KHIỂN STUDIO',
+      title: 'PHÍM TẮT STUDIO',
       closeLabel: 'ESC',
-      tabsDesc: 'Chuyển đổi 4 phân hệ sandbox',
-      spaceDesc: 'Chạy / Tạm dừng quỹ đạo 3D',
-      resetDesc: 'Đặt lại góc nhìn 3D mượt',
+      tabsDesc: 'Đổi phân hệ kiểm chứng (1-4)',
+      spaceDesc: 'Dừng / Chạy chuyển động 3D',
+      resetDesc: 'Đặt lại góc nhìn hành lang 3D',
       langDesc: 'Đổi ngôn ngữ EN / VI',
       helpDesc: 'Bật / Tắt bảng phím tắt',
     },
   },
 };
+
+export type PrimaryCameraPreset = Extract<CameraPreset, 'corridor' | 'macro' | 'bus' | 'topdown'>;

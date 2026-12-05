@@ -15,20 +15,18 @@ import { TRANSLATIONS } from '../i18n/translations';
 const SRC_ROOT = path.resolve(__dirname, '..');
 
 describe('Wave 9 VIP Pro Smoothness, P0 WebGL Dispose & Studio Shortcuts', () => {
-  it('enforces complete Three.js scene.traverse geometry/material/texture dispose and rAF lifecycle in VaultScene3D', () => {
-    const src = fs.readFileSync(path.join(SRC_ROOT, 'components/VaultScene3D.tsx'), 'utf8');
+  it('enforces complete Three.js scene.traverse geometry/material/texture dispose and rAF lifecycle in StudioStageRuntime', () => {
+    const src = fs.readFileSync(path.join(SRC_ROOT, 'graphics/studioStageRuntime.ts'), 'utf8');
     expect(src).toContain('scene.traverse(');
-    expect(src).toContain('obj.geometry.dispose()');
+    expect(src).toContain('obj.geometry?.dispose()');
     expect(src).toContain('mat.dispose()');
     expect(src).toContain('THREE.Texture');
-    expect(src).toContain('controls.dispose()');
-    expect(src).toContain('renderer?.dispose()');
+    expect(src).toContain('this.renderer.dispose()');
     expect(src).toContain("document.addEventListener('visibilitychange'");
     expect(src).toContain('document.hidden');
     expect(src).toContain('IntersectionObserver');
-    expect(src).toContain('prefers-reduced-motion: reduce');
     expect(src).toContain('1 - Math.exp(');
-    expect(src).toContain('Math.min(Math.max(0, (now - lastFrameTime) / 1000), 0.05)');
+    expect(src).toContain('clampDeltaTime');
   });
 
   it('clamps large tab-resume frame deltas to 0.05s and handles non-positive deltas safely', () => {
@@ -100,12 +98,11 @@ describe('Wave 9 VIP Pro Smoothness, P0 WebGL Dispose & Studio Shortcuts', () =>
     expect(texB.dispose).toHaveBeenCalledTimes(1);
   });
 
-  it('includes reduced-motion CSS and EN/VI shortcut copy parity with zero emojis', () => {
-    const css = fs.readFileSync(path.join(SRC_ROOT, 'styles/porcelain.css'), 'utf8');
+  it('includes reduced-motion CSS, Rule 12 overflow-x clip safety, and EN/VI shortcut copy parity with zero emojis', () => {
+    const css = fs.readFileSync(path.join(SRC_ROOT, 'styles/obsidian.css'), 'utf8');
     expect(css).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(css).toContain('overscroll-behavior: contain');
-    expect(css).toContain('content-visibility: auto');
-    expect(css).toContain('cubic-bezier(0.22, 1, 0.36, 1)');
+    expect(css).toContain('overflow-x: clip;');
+    expect(css).not.toMatch(/overscroll-behavior\s*:\s*contain/i);
 
     expect(formatFpsTelemetry(60, 16.66, 'live')).toBe('60 FPS | 16.7ms');
     expect(Object.keys(TRANSLATIONS.en.shortcuts).sort()).toEqual(

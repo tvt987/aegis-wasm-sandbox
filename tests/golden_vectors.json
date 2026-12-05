@@ -1,0 +1,504 @@
+{
+  "schemaVersion": "1.0.0",
+  "project": "aegis-wasm-sandbox",
+  "wasiSpecVersion": "0.2.0",
+  "constants": {
+    "pageSizeBytes": 65536,
+    "guardPageBytes": 65536,
+    "minPagesPerTenant": 1,
+    "maxPagesPerTenant": 256,
+    "staticReservationBytes": 4294967296,
+    "staticGuardSizeBytes": 2147483648,
+    "fuelWeightArithmetic": 1,
+    "fuelWeightControlFlow": 2,
+    "fuelWeightMemoryOp": 3,
+    "fuelWeightSimd128": 4,
+    "fuelWeightHostWitCall": 25,
+    "allowedSafeBitmask": 63,
+    "hardBlockedBitmask": 960
+  },
+  "memoryGrowVectors": [
+    {
+      "id": "grow-commit-4-to-8",
+      "currentPages": 4,
+      "deltaPages": 4,
+      "maxPages": 16,
+      "expected": {
+        "succeeded": true,
+        "returnSentinel": 4,
+        "previousPages": 4,
+        "currentPages": 8,
+        "allocatedBytes": 524288,
+        "guardStartOffsetBytes": 524288,
+        "guardEndOffsetBytes": 589823
+      }
+    },
+    {
+      "id": "grow-reject-exceeds-ceiling",
+      "currentPages": 12,
+      "deltaPages": 8,
+      "maxPages": 16,
+      "expected": {
+        "succeeded": false,
+        "returnSentinel": -1,
+        "previousPages": 12,
+        "currentPages": 12,
+        "allocatedBytes": 786432,
+        "guardStartOffsetBytes": 786432,
+        "guardEndOffsetBytes": 851967
+      }
+    },
+    {
+      "id": "grow-reject-negative-delta",
+      "currentPages": 8,
+      "deltaPages": -2,
+      "maxPages": 32,
+      "expected": {
+        "succeeded": false,
+        "returnSentinel": -1,
+        "previousPages": 8,
+        "currentPages": 8,
+        "allocatedBytes": 524288,
+        "guardStartOffsetBytes": 524288,
+        "guardEndOffsetBytes": 589823
+      }
+    },
+    {
+      "id": "grow-zero-delta-noop",
+      "currentPages": 6,
+      "deltaPages": 0,
+      "maxPages": 32,
+      "expected": {
+        "succeeded": true,
+        "returnSentinel": 6,
+        "previousPages": 6,
+        "currentPages": 6,
+        "allocatedBytes": 393216,
+        "guardStartOffsetBytes": 393216,
+        "guardEndOffsetBytes": 458751
+      }
+    }
+  ],
+  "memoryProbeVectors": [
+    {
+      "id": "probe-safe-page-1",
+      "offsetBytes": 70000,
+      "accessWidthBytes": 8,
+      "currentPages": 4,
+      "expected": {
+        "verdict": "SafeInBounds",
+        "isTrapped": false,
+        "guardBarrierFlared": false,
+        "trapCode": "NONE",
+        "pageIndex": 1,
+        "pageOffsetBytes": 4464,
+        "allocatedBytes": 262144,
+        "headroomBytes": 192136,
+        "leakedBytes": 0
+      }
+    },
+    {
+      "id": "probe-exact-upper-edge-valid",
+      "offsetBytes": 262136,
+      "accessWidthBytes": 8,
+      "currentPages": 4,
+      "expected": {
+        "verdict": "SafeInBounds",
+        "isTrapped": false,
+        "guardBarrierFlared": false,
+        "trapCode": "NONE",
+        "pageIndex": 3,
+        "pageOffsetBytes": 65528,
+        "allocatedBytes": 262144,
+        "headroomBytes": 0,
+        "leakedBytes": 0
+      }
+    },
+    {
+      "id": "probe-straddle-guard-boundary",
+      "offsetBytes": 262140,
+      "accessWidthBytes": 8,
+      "currentPages": 4,
+      "expected": {
+        "verdict": "GuardPageTrap",
+        "isTrapped": true,
+        "guardBarrierFlared": true,
+        "trapCode": "WASM_TRAP_MEMORY_OOB_GUARD",
+        "pageIndex": 4,
+        "pageOffsetBytes": 0,
+        "allocatedBytes": 262144,
+        "headroomBytes": 0,
+        "leakedBytes": 0
+      }
+    },
+    {
+      "id": "probe-prot-none-guard-hit",
+      "offsetBytes": 266240,
+      "accessWidthBytes": 8,
+      "currentPages": 4,
+      "expected": {
+        "verdict": "GuardPageTrap",
+        "isTrapped": true,
+        "guardBarrierFlared": true,
+        "trapCode": "WASM_TRAP_MEMORY_OOB_GUARD",
+        "pageIndex": 4,
+        "pageOffsetBytes": 4096,
+        "allocatedBytes": 262144,
+        "headroomBytes": 0,
+        "leakedBytes": 0
+      }
+    },
+    {
+      "id": "probe-negative-underflow",
+      "offsetBytes": -16,
+      "accessWidthBytes": 8,
+      "currentPages": 4,
+      "expected": {
+        "verdict": "UnderflowGuardTrap",
+        "isTrapped": true,
+        "guardBarrierFlared": true,
+        "trapCode": "WASM_TRAP_MEMORY_UNDERFLOW_GUARD",
+        "pageIndex": -1,
+        "pageOffsetBytes": 0,
+        "allocatedBytes": 262144,
+        "headroomBytes": 0,
+        "leakedBytes": 0
+      }
+    },
+    {
+      "id": "probe-virtual-4gib-boundary",
+      "offsetBytes": 327808,
+      "accessWidthBytes": 8,
+      "currentPages": 4,
+      "expected": {
+        "verdict": "VirtualSandboxBoundaryTrap",
+        "isTrapped": true,
+        "guardBarrierFlared": true,
+        "trapCode": "WASM_TRAP_VIRTUAL_BOUNDARY_OOB",
+        "pageIndex": 5,
+        "pageOffsetBytes": 128,
+        "allocatedBytes": 262144,
+        "headroomBytes": 0,
+        "leakedBytes": 0
+      }
+    }
+  ],
+  "fuelExecutionVectors": [
+    {
+      "id": "exec-jwt-healthy-complete",
+      "request": {
+        "tenantId": "tenant-01-auth-jwt",
+        "workloadProfile": "jwt-edge-verify",
+        "fuelLimit": 40000,
+        "epochQuantumUs": 250,
+        "initialPages": 4,
+        "maxPages": 16
+      },
+      "expected": {
+        "status": "Completed",
+        "trapCode": "NONE",
+        "fuelConsumed": 16969,
+        "fuelRemaining": 23031,
+        "fuelUtilizationPercent": 42.42,
+        "instructionsExecuted": 8422,
+        "preempted": false,
+        "preemptionStep": null,
+        "executionTimeUs": 293.45,
+        "traceCount": 20,
+        "lastEvent": "RETURN_OK",
+        "guardBarrierFlared": false,
+        "accessVerdict": "SafeInBounds"
+      }
+    },
+    {
+      "id": "exec-rogue-infinite-loop-preempt",
+      "request": {
+        "tenantId": "tenant-07-rogue-cpu",
+        "workloadProfile": "rogue-infinite-loop",
+        "fuelLimit": 50000,
+        "epochQuantumUs": 250,
+        "initialPages": 6,
+        "maxPages": 32
+      },
+      "expected": {
+        "status": "PreemptedOutOfFuel",
+        "trapCode": "WASM_TRAP_OUT_OF_FUEL",
+        "fuelConsumed": 50000,
+        "fuelRemaining": 0,
+        "fuelUtilizationPercent": 100.0,
+        "instructionsExecuted": 16658,
+        "preempted": true,
+        "preemptionStep": 5,
+        "executionTimeUs": 379.77,
+        "traceCount": 5,
+        "lastEvent": "FUEL_PREEMPT_TRAP",
+        "guardBarrierFlared": false,
+        "accessVerdict": "SafeInBounds"
+      }
+    },
+    {
+      "id": "exec-oob-guard-page-trap",
+      "request": {
+        "tenantId": "tenant-08-oob-probe",
+        "workloadProfile": "oob-buffer-escape",
+        "fuelLimit": 40000,
+        "epochQuantumUs": 250,
+        "initialPages": 4,
+        "maxPages": 16
+      },
+      "expected": {
+        "status": "TrappedGuardPageOob",
+        "trapCode": "WASM_TRAP_MEMORY_OOB_GUARD",
+        "fuelConsumed": 16544,
+        "fuelRemaining": 23456,
+        "fuelUtilizationPercent": 41.36,
+        "instructionsExecuted": 5498,
+        "preempted": false,
+        "preemptionStep": null,
+        "executionTimeUs": 255.63,
+        "traceCount": 11,
+        "lastEvent": "OOB_GUARD_TRAP",
+        "guardBarrierFlared": true,
+        "accessVerdict": "GuardPageTrap"
+      }
+    },
+    {
+      "id": "exec-missing-wit-cap-denied",
+      "request": {
+        "tenantId": "tenant-03-gql-waf",
+        "workloadProfile": "graphql-query-filter",
+        "fuelLimit": 60000,
+        "epochQuantumUs": 250,
+        "initialPages": 8,
+        "maxPages": 32,
+        "grantedCapabilities": ["wasi:logging/logging@0.2.0"]
+      },
+      "expected": {
+        "status": "TrappedCapabilityDenied",
+        "trapCode": "WASI_CAPABILITY_DENIED",
+        "fuelConsumed": 385,
+        "fuelRemaining": 59615,
+        "fuelUtilizationPercent": 0.64,
+        "instructionsExecuted": 180,
+        "preempted": false,
+        "preemptionStep": null,
+        "executionTimeUs": 187.16,
+        "traceCount": 1,
+        "lastEvent": "WIT_CAPABILITY_DENIED",
+        "guardBarrierFlared": false,
+        "accessVerdict": "SafeInBounds"
+      }
+    },
+    {
+      "id": "exec-webp-tight-fuel-preempt",
+      "request": {
+        "tenantId": "tenant-02-webp-img",
+        "workloadProfile": "image-webp-resize",
+        "fuelLimit": 8000,
+        "epochQuantumUs": 250,
+        "initialPages": 24,
+        "maxPages": 96
+      },
+      "expected": {
+        "status": "PreemptedOutOfFuel",
+        "trapCode": "WASM_TRAP_OUT_OF_FUEL",
+        "fuelConsumed": 8000,
+        "fuelRemaining": 0,
+        "fuelUtilizationPercent": 100.0,
+        "instructionsExecuted": 2666,
+        "preempted": true,
+        "preemptionStep": 4,
+        "executionTimeUs": 231.46,
+        "traceCount": 4,
+        "lastEvent": "FUEL_PREEMPT_TRAP",
+        "guardBarrierFlared": false,
+        "accessVerdict": "SafeInBounds"
+      }
+    }
+  ],
+  "capabilityPolicyVectors": [
+    {
+      "id": "cap-pure-compute-zero",
+      "tenantId": "tenant-zero",
+      "requestedCapabilities": [],
+      "expected": {
+        "isolationScore": 100,
+        "attackSurfaceGrade": "A+",
+        "grantedCount": 0,
+        "deniedCount": 10,
+        "hardBlockedCount": 4,
+        "requestedBitmask": 0,
+        "grantedBitmask": 0,
+        "blockedViolationBitmask": 0,
+        "grantedMaskHex": "0x000",
+        "leastPrivilegeInvariantHolds": true
+      }
+    },
+    {
+      "id": "cap-default-safe-six",
+      "tenantId": "tenant-default",
+      "requestedCapabilities": null,
+      "expected": {
+        "isolationScore": 90,
+        "attackSurfaceGrade": "A",
+        "grantedCount": 6,
+        "deniedCount": 4,
+        "hardBlockedCount": 4,
+        "requestedBitmask": 63,
+        "grantedBitmask": 63,
+        "blockedViolationBitmask": 0,
+        "grantedMaskHex": "0x03F",
+        "leastPrivilegeInvariantHolds": true
+      }
+    },
+    {
+      "id": "cap-hostile-escape-manifest",
+      "tenantId": "tenant-hostile",
+      "requestedCapabilities": [
+        "wasi:http/outgoing-handler@0.2.0",
+        "wasi:filesystem/preopens@0.2.0",
+        "wasi:sockets/tcp@0.2.0",
+        "host:proc/exec-syscall@0.0.0",
+        "host:mem/cross-tenant-ipc@0.0.0",
+        "unknown:backdoor/pwn@0.1.0"
+      ],
+      "expected": {
+        "isolationScore": 63,
+        "attackSurfaceGrade": "C",
+        "grantedCount": 1,
+        "deniedCount": 10,
+        "hardBlockedCount": 5,
+        "requestedBitmask": 964,
+        "grantedBitmask": 4,
+        "blockedViolationBitmask": 960,
+        "grantedMaskHex": "0x004",
+        "leastPrivilegeInvariantHolds": true
+      }
+    },
+    {
+      "id": "cap-scoped-auth-jwt",
+      "tenantId": "tenant-auth",
+      "requestedCapabilities": [
+        "wasi:clocks/monotonic-clock@0.2.0",
+        "wasi:clocks/wall-clock@0.2.0",
+        "wasi:logging/logging@0.2.0"
+      ],
+      "expected": {
+        "isolationScore": 97,
+        "attackSurfaceGrade": "A+",
+        "grantedCount": 3,
+        "deniedCount": 7,
+        "hardBlockedCount": 4,
+        "requestedBitmask": 35,
+        "grantedBitmask": 35,
+        "blockedViolationBitmask": 0,
+        "grantedMaskHex": "0x023",
+        "leastPrivilegeInvariantHolds": true
+      }
+    }
+  ],
+  "coldStartVectors": [
+    {
+      "id": "bench-64t-256k-cow",
+      "tenantCount": 64,
+      "moduleSizeKiB": 256,
+      "snapshotEnabled": true,
+      "expected": {
+        "wasiSpeedupVsFirecracker": 61.44,
+        "wasiSpeedupVsContainer": 917.47,
+        "memorySavedVsContainerMiB": 3924.48,
+        "wasiSub450UsTargetMet": true,
+        "wasiP50Ms": 0.199,
+        "wasiP99Ms": 0.34,
+        "wasiMemMiB": 1.31,
+        "wasiMaxTenants16GiB": 11334,
+        "firecrackerP50Ms": 12.226,
+        "firecrackerMaxTenants16GiB": 531,
+        "ociP50Ms": 182.576,
+        "ociMaxTenants16GiB": 237
+      }
+    },
+    {
+      "id": "bench-64t-256k-cold-aot",
+      "tenantCount": 64,
+      "moduleSizeKiB": 256,
+      "snapshotEnabled": false,
+      "expected": {
+        "wasiSpeedupVsFirecracker": 35.95,
+        "wasiSpeedupVsContainer": 481.73,
+        "memorySavedVsContainerMiB": 3924.48,
+        "wasiSub450UsTargetMet": true,
+        "wasiP50Ms": 0.379,
+        "wasiP99Ms": 0.606,
+        "wasiMemMiB": 1.31,
+        "wasiMaxTenants16GiB": 11334,
+        "firecrackerP50Ms": 13.626,
+        "firecrackerMaxTenants16GiB": 531,
+        "ociP50Ms": 182.576,
+        "ociMaxTenants16GiB": 237
+      }
+    },
+    {
+      "id": "bench-256t-512k-cow-dense",
+      "tenantCount": 256,
+      "moduleSizeKiB": 512,
+      "snapshotEnabled": true,
+      "expected": {
+        "wasiSpeedupVsFirecracker": 57.99,
+        "wasiSpeedupVsContainer": 847.18,
+        "memorySavedVsContainerMiB": 15813.12,
+        "wasiSub450UsTargetMet": true,
+        "wasiP50Ms": 0.235,
+        "wasiP99Ms": 0.393,
+        "wasiMemMiB": 1.48,
+        "wasiMaxTenants16GiB": 10032,
+        "firecrackerP50Ms": 13.627,
+        "firecrackerMaxTenants16GiB": 522,
+        "ociP50Ms": 199.088,
+        "ociMaxTenants16GiB": 234
+      }
+    }
+  ],
+  "witExportVectors": [
+    {
+      "id": "export-auth-jwt-sha256",
+      "request": {
+        "tenantId": "tenant-01-auth-jwt",
+        "packageNamespace": "aegis-edge",
+        "fuelLimit": 40000,
+        "epochQuantumUs": 250,
+        "initialPages": 4,
+        "maxPages": 16,
+        "requestedCapabilities": [
+          "wasi:clocks/monotonic-clock@0.2.0",
+          "wasi:clocks/wall-clock@0.2.0",
+          "wasi:logging/logging@0.2.0"
+        ]
+      },
+      "expected": {
+        "packageId": "aegis-edge:tenant-01-auth-jwt@0.2.0",
+        "configSha256": "29de537b1c13e4b192a9587cdad1f7a786a674e05138bdd2c6acc78e39c13959",
+        "activeImportCount": 3,
+        "blockedCount": 7
+      }
+    },
+    {
+      "id": "export-pure-compute-sha256",
+      "request": {
+        "tenantId": "tenant-pure",
+        "packageNamespace": "aegis-edge",
+        "fuelLimit": 50000,
+        "epochQuantumUs": 250,
+        "initialPages": 8,
+        "maxPages": 32,
+        "requestedCapabilities": []
+      },
+      "expected": {
+        "packageId": "aegis-edge:tenant-pure@0.2.0",
+        "configSha256": "857b409d56bb25de98d20ebebaf1cf3febd1e352fe458b25e2681fd723a0fb5b",
+        "activeImportCount": 0,
+        "blockedCount": 10
+      }
+    }
+  ]
+}

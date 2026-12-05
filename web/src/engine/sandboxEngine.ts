@@ -1,5 +1,6 @@
 import {
   WASM_CONSTANTS,
+  type CapabilityBitmapReport,
   type CapabilityCallAudit,
   type CapabilityEvaluationItem,
   type CapabilityEvaluationResponse,
@@ -829,6 +830,37 @@ export function auditWorkloadCalls(
   }
 
   return audits;
+}
+
+export const CAPABILITY_ALLOWED_SAFE_MASK = 0x03f; // Bits 0..5
+export const CAPABILITY_HARD_BLOCKED_MASK = 0x3c0; // Bits 6..9
+
+export function computeCapabilityBitmap(
+  requestedCapabilities?: string[]
+): CapabilityBitmapReport {
+  const reqList = requestedCapabilities ?? DEFAULT_SAFE_CAPABILITIES;
+  const requestedSet = new Set(reqList.map((c) => c.trim().toLowerCase()));
+
+  let requestedBitmask = 0;
+  for (let i = 0; i < WIT_CAPABILITY_CATALOG.length; i++) {
+    if (requestedSet.has(WIT_CAPABILITY_CATALOG[i].interfaceId.toLowerCase())) {
+      requestedBitmask |= 1 << i;
+    }
+  }
+
+  const grantedBitmask = requestedBitmask & CAPABILITY_ALLOWED_SAFE_MASK;
+  const blockedViolationBitmask = requestedBitmask & CAPABILITY_HARD_BLOCKED_MASK;
+  const leastPrivilegeInvariantHolds = (grantedBitmask & CAPABILITY_HARD_BLOCKED_MASK) === 0;
+
+  return {
+    allowedSafeMask: CAPABILITY_ALLOWED_SAFE_MASK,
+    hardBlockedMask: CAPABILITY_HARD_BLOCKED_MASK,
+    requestedBitmask,
+    grantedBitmask,
+    blockedViolationBitmask,
+    grantedMaskHex: `0x${grantedBitmask.toString(16).toUpperCase().padStart(3, '0')}`,
+    leastPrivilegeInvariantHolds,
+  };
 }
 
 // ============================================================================

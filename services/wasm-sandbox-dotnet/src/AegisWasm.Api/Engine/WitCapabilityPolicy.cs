@@ -260,4 +260,36 @@ public static class WitCapabilityPolicy
 
         return audits;
     }
+
+    public const int AllowedSafeMask = 0x03F; // Bits 0..5: safe WASI 0.2 interfaces
+    public const int HardBlockedMask = 0x3C0; // Bits 6..9: host FS, raw TCP, exec-syscall, cross-tenant IPC
+
+    public static CapabilityBitmapReport ComputeBitmap(IReadOnlyList<string>? requestedCapabilities)
+    {
+        var requestedSet = new HashSet<string>(
+            requestedCapabilities ?? DefaultSafeCapabilities,
+            StringComparer.OrdinalIgnoreCase);
+
+        var requestedMask = 0;
+        for (var i = 0; i < Catalog.Count; i++)
+        {
+            if (requestedSet.Contains(Catalog[i].InterfaceId))
+            {
+                requestedMask |= 1 << i;
+            }
+        }
+
+        var grantedMask = requestedMask & AllowedSafeMask;
+        var blockedViolationMask = requestedMask & HardBlockedMask;
+        var invariantHolds = (grantedMask & HardBlockedMask) == 0;
+
+        return new CapabilityBitmapReport(
+            AllowedSafeMask: AllowedSafeMask,
+            HardBlockedMask: HardBlockedMask,
+            RequestedBitmask: requestedMask,
+            GrantedBitmask: grantedMask,
+            BlockedViolationBitmask: blockedViolationMask,
+            GrantedMaskHex: $"0x{grantedMask:X3}",
+            LeastPrivilegeInvariantHolds: invariantHolds);
+    }
 }

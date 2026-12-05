@@ -153,6 +153,15 @@ public sealed record CapabilityEvaluationResponse(
     IReadOnlyList<string> EgressAllowlist,
     IReadOnlyList<CapabilityEvaluationItem> Capabilities);
 
+public sealed record CapabilityBitmapReport(
+    int AllowedSafeMask,
+    int HardBlockedMask,
+    int RequestedBitmask,
+    int GrantedBitmask,
+    int BlockedViolationBitmask,
+    string GrantedMaskHex,
+    bool LeastPrivilegeInvariantHolds);
+
 public sealed record ColdStartBenchmarkRequest(
     int? TenantCount = null,
     int? ModuleSizeKiB = null,
