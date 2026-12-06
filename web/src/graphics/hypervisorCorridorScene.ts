@@ -1283,6 +1283,8 @@ export class HypervisorCorridorController {
     this.dragMovedPx = 0;
   };
 
+  private lastHoverRaycastMs = 0;
+
   private readonly handlePointerMove = (e: PointerEvent): void => {
     const canvas = this.runtime.renderer.domElement;
     if (this.isDragging) {
@@ -1297,8 +1299,12 @@ export class HypervisorCorridorController {
       return;
     }
 
+    const _nowH = performance.now();
+    if (_nowH - this.lastHoverRaycastMs < 45) return;
+    this.lastHoverRaycastMs = _nowH;
     const rect = canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return;
     this.scratchNdc.set(
       ((e.clientX - rect.left) / rect.width) * 2 - 1,
       -((e.clientY - rect.top) / rect.height) * 2 + 1,
@@ -1350,7 +1356,7 @@ export class HypervisorCorridorController {
     const canvas = this.runtime.renderer.domElement;
     canvas.style.cursor = 'grab';
     canvas.addEventListener('pointerdown', this.handlePointerDown);
-    window.addEventListener('pointermove', this.handlePointerMove);
+    window.addEventListener('pointermove', this.handlePointerMove, { passive: true });
     window.addEventListener('pointerup', this.handlePointerUp);
     canvas.addEventListener('pointerleave', this.handlePointerLeave);
     canvas.addEventListener('wheel', this.handleWheel, { passive: false });
