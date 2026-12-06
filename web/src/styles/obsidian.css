@@ -335,18 +335,187 @@ body {
   white-space: nowrap;
 }
 
+.hud-living-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: rgba(9, 15, 28, 0.92);
+  border: 1px solid var(--cobalt-border);
+  color: var(--cobalt);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+.hud-living-pill.tone-crimson {
+  border-color: var(--crimson-border);
+  color: var(--crimson);
+}
+
+.hud-living-pill.tone-amber {
+  border-color: var(--amber-border);
+  color: var(--amber);
+}
+
+.hud-living-pill.tone-emerald {
+  border-color: var(--emerald-border);
+  color: var(--emerald);
+}
+
+.living-ops-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
 .stage-hud-bottom {
   position: absolute;
   left: 10px;
   right: 10px;
   bottom: 10px;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
   pointer-events: none;
   z-index: 6;
+}
+
+.hud-living-ops-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: rgba(9, 15, 28, 0.93);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  pointer-events: auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.living-ops-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 4px 7px;
+  border-radius: var(--radius-sm);
+  background: rgba(15, 24, 42, 0.95);
+  border: 1px solid var(--cobalt-border);
+  color: var(--cobalt);
+  white-space: nowrap;
+}
+
+.living-ops-tag.tone-crimson {
+  border-color: var(--crimson-border);
+  color: var(--crimson);
+}
+
+.living-ops-tag.tone-amber {
+  border-color: var(--amber-border);
+  color: var(--amber);
+}
+
+.living-ops-tag.tone-emerald {
+  border-color: var(--emerald-border);
+  color: var(--emerald);
+}
+
+.living-ops-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(17, 28, 48, 0.9);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.living-ops-btn:hover {
+  color: var(--ink-primary);
+  border-color: var(--cobalt-border);
+  background: rgba(37, 99, 235, 0.2);
+}
+
+.living-ops-step {
+  font-size: 9.5px;
+  font-weight: 800;
+  opacity: 0.72;
+}
+
+.living-ops-btn.active-cobalt {
+  background: rgba(37, 99, 235, 0.34);
+  border-color: var(--cobalt);
+  color: #f0f9ff;
+}
+
+.living-ops-btn.active-crimson {
+  background: rgba(220, 38, 38, 0.32);
+  border-color: var(--crimson);
+  color: #fef2f2;
+}
+
+.living-ops-btn.active-amber {
+  background: rgba(245, 158, 11, 0.28);
+  border-color: var(--amber);
+  color: #fef3c7;
+}
+
+.living-ops-btn.active-emerald {
+  background: rgba(16, 185, 129, 0.28);
+  border-color: var(--emerald);
+  color: #ecfdf5;
+}
+
+.living-ops-auto-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.92);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 7px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.living-ops-auto-btn.active {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: var(--emerald);
+  color: var(--emerald);
+}
+
+.hud-bottom-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  pointer-events: none;
 }
 
 .hud-scenario-bar {
@@ -1316,6 +1485,24 @@ body {
   .hud-scenario-btn {
     font-size: 9.5px;
     padding: 3px 6px;
+  }
+  .hud-living-ops-bar {
+    padding: 3px;
+    gap: 3px;
+  }
+  .living-ops-tag {
+    display: none;
+  }
+  .living-ops-btn,
+  .living-ops-auto-btn {
+    font-size: 9.5px;
+    padding: 3px 5px;
+  }
+  .living-ops-step {
+    display: none;
+  }
+  .hud-bottom-right {
+    display: none;
   }
   .hud-status-cluster {
     display: none;

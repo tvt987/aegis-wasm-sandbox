@@ -32,6 +32,11 @@ import {
   type RenderTier,
 } from './studioStageRuntime';
 import { projectWorldToViewport } from './spatialToolsOverlay';
+import type { HypervisorActivityPhaseId } from '../engine/hypervisorActivityDirector';
+import {
+  createLivingHypervisorActors,
+  type LivingHypervisorActorsRig,
+} from './livingHypervisorActors';
 
 export interface ChamberCalloutPayload {
   readonly visible: boolean;
@@ -51,6 +56,7 @@ export interface HypervisorCorridorOptions {
   readonly initialPreset: CameraPreset;
   readonly initialAtmosphere: LightingAtmosphere;
   readonly initialCutaway: boolean;
+  readonly initialActivityPhase?: HypervisorActivityPhaseId;
   readonly onSelectTenant: (tenantId: string) => void;
   readonly onHudTick: (fps: number, cpuMs: number, tier: RenderTier) => void;
   readonly onCalloutFrame: (payload: ChamberCalloutPayload) => void;
@@ -264,6 +270,7 @@ export class HypervisorCorridorController {
   private readonly busLines: THREE.LineSegments;
   private readonly busLineColors: Float32Array;
   private readonly coreBeaconMat: THREE.MeshStandardMaterial;
+  private readonly livingActors: LivingHypervisorActorsRig;
 
   // Balanced asymmetric corridor camera framing ALL 8 bays + central copper trench + T08 foreground!
   private readonly camCurrentPos = new THREE.Vector3(-2.35, 6.25, 14.1);
@@ -281,6 +288,8 @@ export class HypervisorCorridorController {
   private cutawayCurrentY = 3.65;
   private cutawayTargetY = 3.65;
   private orbitPaused = false;
+  private activityPhase: HypervisorActivityPhaseId;
+  private activityPhaseElapsedSec = 0;
   private selectedTenantId: string;
   private hoveredTenantId: string | null = null;
   private viewportW = 1024;
@@ -313,6 +322,7 @@ export class HypervisorCorridorController {
     this.activePreset = options.initialPreset;
     this.activeAtmosphere = options.initialAtmosphere;
     this.cutawayEnabled = options.initialCutaway;
+    this.activityPhase = options.initialActivityPhase ?? 'cold-start';
     this.selectedTenantId = options.initialSelectedTenantId;
 
     this.scene = new THREE.Scene();
@@ -940,6 +950,10 @@ export class HypervisorCorridorController {
     this.busPacketInstancedMesh = new THREE.InstancedMesh(packetGeo, packetMat, 24);
     this.scene.add(this.busPacketInstancedMesh);
 
+    // 9. Wave 18 Living World Interactive Actors (Operator + WASI Console + Rogue Drone & Containment Cube)
+    this.livingActors = createLivingHypervisorActors(reg);
+    this.scene.add(this.livingActors.root);
+
     this.applyAtmosphere(this.activeAtmosphere);
     this.syncStateToScene(options.initialFleet, this.selectedTenantId);
     this.applyCameraPreset(this.activePreset, true);
@@ -1106,6 +1120,15 @@ export class HypervisorCorridorController {
     this.orbitPaused = paused;
   }
 
+  public setActivityPhase(phase: HypervisorActivityPhaseId): void {
+    if (this.isDisposed) return;
+    if (phase !== this.activityPhase) {
+      this.activityPhase = phase;
+      this.activityPhaseElapsedSec = 0;
+      this.runtime.invalidateShadows();
+    }
+  }
+
   public applyCameraPreset(preset: CameraPreset, snapImmediate = false): void {
     this.activePreset = preset;
     this.orbitYawOffset = 0;
@@ -1189,6 +1212,17 @@ export class HypervisorCorridorController {
       mat.uniforms.uTime.value = elapsedSec;
     }
     this.coreBeaconMat.emissiveIntensity = 1.6 + 0.35 * Math.sin(elapsedSec * 2.4);
+
+    if (!this.orbitPaused) {
+      this.activityPhaseElapsedSec += dt;
+    }
+    this.livingActors.update(
+      dt,
+      elapsedSec,
+      this.activityPhase,
+      this.activityPhaseElapsedSec,
+      this.orbitPaused,
+    );
 
     for (let p = 0; p < 24; p++) {
       const lane = p % 2 === 0 ? -0.36 : 0.36;

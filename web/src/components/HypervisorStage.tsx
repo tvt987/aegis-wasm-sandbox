@@ -4,6 +4,11 @@ import type {
   LightingAtmosphere,
 } from '../engine/types';
 import {
+  HYPERVISOR_ACTIVITY_PHASES,
+  HYPERVISOR_ACTIVITY_PHASE_ORDER,
+  type HypervisorActivityPhaseId,
+} from '../engine/hypervisorActivityDirector';
+import {
   HypervisorCorridorController,
   type ChamberCalloutPayload,
 } from '../graphics/hypervisorCorridorScene';
@@ -14,6 +19,8 @@ export interface HypervisorStageProps {
   fleet: readonly FleetVaultRuntimeState[];
   selectedTenantId: string;
   scenario: 'normal' | 'rogue-loop' | 'oob-escape';
+  livingPhase: HypervisorActivityPhaseId;
+  livingAutoCycle: boolean;
   cameraPreset: PrimaryCameraPreset;
   atmosphere: LightingAtmosphere;
   cutawayEnabled: boolean;
@@ -21,6 +28,8 @@ export interface HypervisorStageProps {
   cameraResetToken: number;
   onSelectTenant: (tenantId: string) => void;
   onSelectScenario: (scenario: 'normal' | 'rogue-loop' | 'oob-escape') => void;
+  onSelectLivingPhase: (phase: HypervisorActivityPhaseId) => void;
+  onToggleLivingAutoCycle: () => void;
   onCameraPresetChange: (preset: PrimaryCameraPreset) => void;
   onAtmosphereChange: (mode: LightingAtmosphere) => void;
   onToggleCutaway: () => void;
@@ -45,6 +54,8 @@ export default function HypervisorStage({
   fleet,
   selectedTenantId,
   scenario,
+  livingPhase,
+  livingAutoCycle,
   cameraPreset,
   atmosphere,
   cutawayEnabled,
@@ -52,6 +63,8 @@ export default function HypervisorStage({
   cameraResetToken,
   onSelectTenant,
   onSelectScenario,
+  onSelectLivingPhase,
+  onToggleLivingAutoCycle,
   onCameraPresetChange,
   onAtmosphereChange,
   onToggleCutaway,
@@ -111,6 +124,7 @@ export default function HypervisorStage({
       initialPreset: cameraPreset,
       initialAtmosphere: atmosphere,
       initialCutaway: cutawayEnabled,
+      initialActivityPhase: livingPhase,
       onSelectTenant: (tid) => onSelectTenantRef.current(tid),
       onHudTick: handleHudTick,
       onCalloutFrame: handleCalloutFrame,
@@ -146,12 +160,18 @@ export default function HypervisorStage({
   }, [orbitPaused]);
 
   useEffect(() => {
+    controllerRef.current?.setActivityPhase(livingPhase);
+  }, [livingPhase]);
+
+  useEffect(() => {
     if (cameraResetToken > 0) {
       controllerRef.current?.resetCamera();
     }
   }, [cameraResetToken]);
 
   const activeModeStatus = `${t.stage.lightingLabels[atmosphere].toUpperCase()} · ${t.stage.cameraLabels[cameraPreset].toUpperCase()}${cutawayEnabled ? ' · CUTAWAY' : ''}`;
+  const activePhaseSpec = HYPERVISOR_ACTIVITY_PHASES[livingPhase];
+  const activeLivingReadout = t.stage.livingOps.readouts[livingPhase];
 
   return (
     <section className="stage-shell" aria-label="3D WASI Hypervisor Isolation Corridor">
@@ -235,6 +255,10 @@ export default function HypervisorStage({
             60 FPS · 1.4ms | SW
           </div>
           <div className="hud-mode-pill">{activeModeStatus}</div>
+          <div className={`hud-living-pill tone-${activePhaseSpec.tone}`}>
+            <span className="living-ops-dot" aria-hidden="true" />
+            <span>{activeLivingReadout}</span>
+          </div>
         </div>
       </div>
 
@@ -257,33 +281,81 @@ export default function HypervisorStage({
         </div>
       </div>
 
-      {/* Bottom HUD Bar: Live Fault-Injection Scenarios + Rule 12 Scroll-Safe Zoom Hint */}
+      {/* Bottom HUD Bar: Wasm Hypervisor Living Ops Director + Fault-Injection Presets */}
       <div className="stage-hud-bottom">
-        <div className="hud-scenario-bar" role="group" aria-label="Fault injection presets">
+        <div
+          className="hud-living-ops-bar"
+          role="group"
+          aria-label={t.stage.livingOps.ariaLabel}
+        >
+          <span className={`living-ops-tag tone-${activePhaseSpec.tone}`}>
+            <span className="living-ops-dot" aria-hidden="true" />
+            {t.stage.livingOps.barLabel}
+          </span>
+
+          {HYPERVISOR_ACTIVITY_PHASE_ORDER.map((phaseId, idx) => {
+            const spec = HYPERVISOR_ACTIVITY_PHASES[phaseId];
+            const isActive = livingPhase === phaseId;
+            return (
+              <button
+                key={phaseId}
+                type="button"
+                className={`living-ops-btn ${isActive ? `active-${spec.tone}` : ''}`}
+                aria-pressed={isActive}
+                onClick={() => onSelectLivingPhase(phaseId)}
+              >
+                <span className="living-ops-step">0{idx + 1}</span>
+                <span>{t.stage.livingOps.phases[phaseId]}</span>
+              </button>
+            );
+          })}
+
           <button
             type="button"
-            className={`hud-scenario-btn ${scenario === 'normal' ? 'active-healthy' : ''}`}
-            onClick={() => onSelectScenario('normal')}
+            className={`living-ops-auto-btn ${livingAutoCycle ? 'active' : ''}`}
+            aria-pressed={livingAutoCycle}
+            onClick={onToggleLivingAutoCycle}
           >
-            {t.stage.scenarioHealthy}
-          </button>
-          <button
-            type="button"
-            className={`hud-scenario-btn ${scenario === 'rogue-loop' ? 'active-rogue' : ''}`}
-            onClick={() => onSelectScenario('rogue-loop')}
-          >
-            {t.stage.scenarioRogue}
-          </button>
-          <button
-            type="button"
-            className={`hud-scenario-btn ${scenario === 'oob-escape' ? 'active-oob' : ''}`}
-            onClick={() => onSelectScenario('oob-escape')}
-          >
-            {t.stage.scenarioOob}
+            <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M13.5 8a5.5 5.5 0 1 1-1.35-3.6M13.5 2.5v3h-3"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span>{livingAutoCycle ? t.stage.livingOps.autoOn : t.stage.livingOps.autoOff}</span>
           </button>
         </div>
 
-        <div className="hud-zoom-hint">{t.stage.zoomHint}</div>
+        <div className="hud-bottom-right">
+          <div className="hud-scenario-bar" role="group" aria-label="Fault injection presets">
+            <button
+              type="button"
+              className={`hud-scenario-btn ${scenario === 'normal' ? 'active-healthy' : ''}`}
+              onClick={() => onSelectScenario('normal')}
+            >
+              {t.stage.scenarioHealthy}
+            </button>
+            <button
+              type="button"
+              className={`hud-scenario-btn ${scenario === 'rogue-loop' ? 'active-rogue' : ''}`}
+              onClick={() => onSelectScenario('rogue-loop')}
+            >
+              {t.stage.scenarioRogue}
+            </button>
+            <button
+              type="button"
+              className={`hud-scenario-btn ${scenario === 'oob-escape' ? 'active-oob' : ''}`}
+              onClick={() => onSelectScenario('oob-escape')}
+            >
+              {t.stage.scenarioOob}
+            </button>
+          </div>
+
+          <div className="hud-zoom-hint">{t.stage.zoomHint}</div>
+        </div>
       </div>
     </section>
   );

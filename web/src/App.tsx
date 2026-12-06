@@ -7,6 +7,14 @@ import {
   executeSandbox,
   runColdStartBenchmark,
 } from './engine/sandboxEngine';
+import {
+  HYPERVISOR_ACTIVITY_PHASES,
+  createInitialDirectorState,
+  getNextActivityPhase,
+  selectActivityPhase,
+  toggleAutoCycle,
+  type HypervisorActivityPhaseId,
+} from './engine/hypervisorActivityDirector';
 import { resolveStudioShortcut } from './engine/wave9Runtime';
 import type {
   FleetVaultRuntimeState,
@@ -23,8 +31,11 @@ const PANEL_ORDER: readonly WorkbenchPanelId[] = ['fuel', 'wit', 'coldstart', 'e
 
 export default function App() {
   const [locale, setLocale] = useState<Locale>('en');
-  const [scenario, setScenario] = useState<'normal' | 'rogue-loop' | 'oob-escape'>('oob-escape');
-  const [selectedTenantId, setSelectedTenantId] = useState<string>('tenant-08-oob-probe');
+  const [scenario, setScenario] = useState<'normal' | 'rogue-loop' | 'oob-escape'>('normal');
+  const [selectedTenantId, setSelectedTenantId] = useState<string>('tenant-01-auth-jwt');
+  const [directorState, setDirectorState] = useState(() =>
+    createInitialDirectorState('cold-start', true),
+  );
 
   const [cameraPreset, setCameraPreset] = useState<PrimaryCameraPreset>('corridor');
   const [atmosphere, setAtmosphere] = useState<LightingAtmosphere>('obsidian');
@@ -38,15 +49,15 @@ export default function App() {
   const [workbenchReady, setWorkbenchReady] = useState<boolean>(false);
 
   // Selected chamber mutable parameters (synchronized live between 3D Corridor, Inspector, and Deep Workbench)
-  const [workloadProfile, setWorkloadProfile] = useState<string>('oob-buffer-escape');
-  const [fuelLimit, setFuelLimit] = useState<number>(40_000);
+  const [workloadProfile, setWorkloadProfile] = useState<string>('jwt-edge-verify');
+  const [fuelLimit, setFuelLimit] = useState<number>(DEFAULT_TENANTS[0].fuelLimit);
   const [epochQuantumUs, setEpochQuantumUs] = useState<number>(250);
-  const [initialPages, setInitialPages] = useState<number>(4);
-  const [maxPages, setMaxPages] = useState<number>(16);
+  const [initialPages, setInitialPages] = useState<number>(DEFAULT_TENANTS[0].initialPages);
+  const [maxPages, setMaxPages] = useState<number>(DEFAULT_TENANTS[0].maxPages);
   const [growDelta, setGrowDelta] = useState<number>(0);
   const [probeOffsetBytes, setProbeOffsetBytes] = useState<number | null>(null);
   const [requestedCapabilities, setRequestedCapabilities] = useState<string[]>([
-    ...DEFAULT_TENANTS[7].defaultCapabilities,
+    ...DEFAULT_TENANTS[0].defaultCapabilities,
   ]);
 
   const t = TRANSLATIONS[locale];
@@ -139,6 +150,36 @@ export default function App() {
       setRequestedCapabilities([...preset.defaultCapabilities]);
     }
   };
+
+  const handleSelectLivingPhase = (nextPhase: HypervisorActivityPhaseId) => {
+    setDirectorState((prev) => selectActivityPhase(prev, nextPhase));
+    const phaseSpec = HYPERVISOR_ACTIVITY_PHASES[nextPhase];
+    handleSelectScenario(phaseSpec.linkedScenario);
+  };
+
+  const handleToggleLivingAutoCycle = () => {
+    setDirectorState((prev) => toggleAutoCycle(prev));
+  };
+
+  // Auto-cycle Living World phases on a lightweight interval (zero rAF setState!)
+  useEffect(() => {
+    if (!directorState.autoCycle || orbitPaused) return;
+    const durationMs = Math.round(
+      HYPERVISOR_ACTIVITY_PHASES[directorState.activePhase].durationSec * 1000,
+    );
+    const timerId = window.setTimeout(() => {
+      const nextPhase = getNextActivityPhase(directorState.activePhase);
+      setDirectorState((prev) => ({
+        ...prev,
+        activePhase: nextPhase,
+        phaseElapsedSec: 0,
+        transitionCount: prev.transitionCount + 1,
+      }));
+      handleSelectScenario(HYPERVISOR_ACTIVITY_PHASES[nextPhase].linkedScenario);
+    }, durationMs);
+    return () => window.clearTimeout(timerId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [directorState.autoCycle, directorState.activePhase, orbitPaused]);
 
   const handleToggleCutaway = () => {
     setCutawayEnabled((prev) => {
@@ -334,6 +375,8 @@ export default function App() {
               fleet={liveFleet}
               selectedTenantId={selectedTenantId}
               scenario={scenario}
+              livingPhase={directorState.activePhase}
+              livingAutoCycle={directorState.autoCycle}
               cameraPreset={cameraPreset}
               atmosphere={atmosphere}
               cutawayEnabled={cutawayEnabled}
@@ -341,6 +384,8 @@ export default function App() {
               cameraResetToken={cameraResetToken}
               onSelectTenant={handleSelectTenant}
               onSelectScenario={handleSelectScenario}
+              onSelectLivingPhase={handleSelectLivingPhase}
+              onToggleLivingAutoCycle={handleToggleLivingAutoCycle}
               onCameraPresetChange={setCameraPreset}
               onAtmosphereChange={setAtmosphere}
               onToggleCutaway={handleToggleCutaway}

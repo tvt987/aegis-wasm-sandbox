@@ -1,4 +1,5 @@
 import type { CameraPreset, LightingAtmosphere, Locale, TabId } from '../engine/types';
+import type { HypervisorActivityPhaseId } from '../engine/hypervisorActivityDirector';
 
 export interface Translations {
   brandTitle: string;
@@ -26,6 +27,14 @@ export interface Translations {
     scenarioRogue: string;
     scenarioOob: string;
     hudReady: string;
+    livingOps: {
+      barLabel: string;
+      ariaLabel: string;
+      autoOn: string;
+      autoOff: string;
+      phases: Record<HypervisorActivityPhaseId, string>;
+      readouts: Record<HypervisorActivityPhaseId, string>;
+    };
   };
   inspector: {
     title: string;
@@ -209,6 +218,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       scenarioRogue: 'Rogue Spin-Loop',
       scenarioOob: 'OOB Escape Probe',
       hudReady: 'WASI 0.2 ISOLATION ACTIVE',
+      livingOps: {
+        barLabel: 'LIVE OPS',
+        ariaLabel: 'Wasm Hypervisor Living Ops Director',
+        autoOn: 'Auto: ON',
+        autoOff: 'Auto: OFF',
+        phases: {
+          'cold-start': 'Cold Start',
+          'rogue-intercept': 'Rogue Intercept',
+          'fuel-throttle': 'Fuel Throttle',
+          'zero-escape': 'Zero-Escape',
+        },
+        readouts: {
+          'cold-start': '0.4ms CoW LAUNCH · 8 PODS ARMED',
+          'rogue-intercept': 'SYSCALL PROBE TRAPPED · 0 B ESCAPE',
+          'fuel-throttle': 'FUEL CLAMP 0% BLEED · EPOCH PREEMPT',
+          'zero-escape': 'ZERO-ESCAPE VERIFIED · AUDIT SIGNED',
+        },
+      },
     },
     inspector: {
       title: 'Chamber Telemetry',
@@ -401,6 +428,24 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       scenarioRogue: 'Vòng Lặp Vô Hạn',
       scenarioOob: 'Thử Vượt Biên OOB',
       hudReady: 'CÁCH LY WASI 0.2 HOẠT ĐỘNG',
+      livingOps: {
+        barLabel: 'VẬN HÀNH',
+        ariaLabel: 'Bảng Điều Khiển Kịch Bản Hypervisor',
+        autoOn: 'Tự Động: BẬT',
+        autoOff: 'Tự Động: TẮT',
+        phases: {
+          'cold-start': 'Khởi Động 0.4ms',
+          'rogue-intercept': 'Bắt Gọn Payload Độc',
+          'fuel-throttle': 'Cắt Nhiên Liệu CPU',
+          'zero-escape': 'Cách Ly Tuyệt Đối',
+        },
+        readouts: {
+          'cold-start': 'KHỞI ĐỘNG 0.4ms · 8 BUỒNG SẴN SÀNG',
+          'rogue-intercept': 'BẮT GỌN PAYLOAD ĐỘC · 0 B THOÁT',
+          'fuel-throttle': 'CẮT NHIÊN LIỆU CPU · 0% TRÀN HOST',
+          'zero-escape': 'CÁCH LY TUYỆT ĐỐI · ĐÃ KÝ KIỂM TOÁN',
+        },
+      },
     },
     inspector: {
       title: 'Thông Số Buồng',
