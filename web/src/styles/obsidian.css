@@ -179,6 +179,32 @@ body {
   flex-wrap: wrap;
 }
 
+.docs-launcher-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--cobalt-border);
+  background: rgba(37, 99, 235, 0.22);
+  color: #e0f2fe;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.docs-launcher-btn:hover,
+.docs-launcher-btn.active {
+  background: var(--cobalt-solid);
+  border-color: var(--cobalt);
+  color: #ffffff;
+}
+
 .locale-toggle {
   display: inline-flex;
   border: 1px solid var(--hairline-strong);
@@ -1534,7 +1560,8 @@ body {
   .studio-masthead,
   .stage-hud-top,
   .stage-hud-bottom,
-  .shortcut-popover {
+  .shortcut-popover,
+  .docs-backdrop {
     display: none !important;
   }
   .card,

@@ -26,6 +26,7 @@ import type { WorkbenchPanelId } from './components/WorkbenchDeep';
 
 const HypervisorStage = lazy(() => import('./components/HypervisorStage'));
 const WorkbenchDeep = lazy(() => import('./components/WorkbenchDeep'));
+const ProjectDocsDrawer = lazy(() => import('./components/ProjectDocsDrawer'));
 
 const PANEL_ORDER: readonly WorkbenchPanelId[] = ['fuel', 'wit', 'coldstart', 'export'];
 
@@ -43,6 +44,7 @@ export default function App() {
   const [orbitPaused, setOrbitPaused] = useState<boolean>(false);
   const [cameraResetToken, setCameraResetToken] = useState<number>(0);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
+  const [docsOpen, setDocsOpen] = useState<boolean>(false);
 
   const [activePanel, setActivePanel] = useState<WorkbenchPanelId>('fuel');
   // Rule 5: Defer workbench-deep chunk strictly until after initial hero paint (T=0 <= 3 chunks!)
@@ -77,6 +79,12 @@ export default function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (docsOpen) {
+        if (e.key === 'Escape') {
+          setDocsOpen(false);
+        }
+        return;
+      }
       const action = resolveStudioShortcut(e);
       if (!action) return;
       if (action.type === 'tab') {
@@ -98,7 +106,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [docsOpen]);
 
   const baseFleet = useMemo(() => buildDefaultFleetState(scenario), [scenario]);
 
@@ -332,6 +340,33 @@ export default function App() {
           </div>
 
           <div className="masthead-actions">
+            <button
+              type="button"
+              data-testid="project-docs-launcher"
+              className={`docs-launcher-btn ${docsOpen ? 'active' : ''}`}
+              onClick={() => {
+                setShortcutsOpen(false);
+                setDocsOpen((prev) => !prev);
+              }}
+              aria-expanded={docsOpen}
+              aria-label={locale === 'vi' ? 'Mở Tài Liệu Dự Án' : 'Open Project Docs & Tech'}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M8 7.5h8M8 12h8M8 16.5h5"
+                  stroke="#34d399"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span>{locale === 'vi' ? 'Tài Liệu' : 'Docs & Tech'}</span>
+            </button>
             <button
               type="button"
               className={`btn ${shortcutsOpen ? 'active' : ''}`}
@@ -622,6 +657,15 @@ export default function App() {
             </div>
           </div>
         </aside>
+      )}
+      {(workbenchReady || docsOpen) && (
+        <Suspense fallback={null}>
+          <ProjectDocsDrawer
+            open={docsOpen}
+            onClose={() => setDocsOpen(false)}
+            locale={locale}
+          />
+        </Suspense>
       )}
     </div>
   );
