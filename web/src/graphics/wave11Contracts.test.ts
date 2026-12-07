@@ -22,6 +22,7 @@ import {
   createOpticalBreadboardPbr,
 } from './proceduralPbrFoundry';
 import { clampDeltaTime, dampFactor, dampValue } from './studioStageRuntime';
+import { computeCorridorCutawayVisibility } from './hypervisorCorridorScene';
 
 const WEB_ROOT = path.resolve(__dirname, '../..');
 
@@ -138,5 +139,55 @@ describe('Wave 11 Field-Hardening Rules 5, 10, 11, 12 Static Verification', () =
     expect(stageSrc).toContain('fpsRef.current.textContent');
     expect(stageSrc).toContain('calloutRef.current');
     expect(stageSrc).not.toContain('useState');
+  });
+});
+
+describe('Wave 22 360° Directional Corridor Cutaway & Silky CAD Camera Contracts', () => {
+  it('computes unobstructed directional cutaway flags across Hero, Flanks, Rear 180°, and Top-Down views', () => {
+    // Default Hero view keeps full arched cathedral & far-end core monolith visible
+    const hero = computeCorridorCutawayVisibility(-2.35, 6.25, 14.1);
+    expect(hero.showWestGantryLegs).toBe(true);
+    expect(hero.showEastGantryLegs).toBe(true);
+    expect(hero.showOverheadGantry).toBe(true);
+    expect(hero.showNorthCoreMonolith).toBe(true);
+
+    // East flank orbit hides near east legs while preserving west backdrop
+    const eastFlank = computeCorridorCutawayVisibility(12.4, 4.8, 0.2);
+    expect(eastFlank.showEastGantryLegs).toBe(false);
+    expect(eastFlank.showWestGantryLegs).toBe(true);
+    expect(eastFlank.showOverheadGantry).toBe(false);
+    expect(eastFlank.showNorthCoreMonolith).toBe(true);
+
+    // West flank orbit hides near west legs while preserving east backdrop
+    const westFlank = computeCorridorCutawayVisibility(-12.4, 4.8, 0.2);
+    expect(westFlank.showWestGantryLegs).toBe(false);
+    expect(westFlank.showEastGantryLegs).toBe(true);
+    expect(westFlank.showOverheadGantry).toBe(false);
+
+    // Rear 180° north orbit peels away the 4.9m Host Runtime Core Monolith
+    const rear = computeCorridorCutawayVisibility(0.2, 5.4, -14.2);
+    expect(rear.showNorthCoreMonolith).toBe(false);
+    expect(rear.showWestGantryLegs).toBe(true);
+    expect(rear.showEastGantryLegs).toBe(true);
+
+    // Top-Down preset hides overhead gantry arches, ceiling lightbars, and crown bars
+    const topDown = computeCorridorCutawayVisibility(0.0, 17.2, 4.4);
+    expect(topDown.showOverheadGantry).toBe(false);
+    expect(topDown.showNorthCoreMonolith).toBe(true);
+  });
+
+  it('wires unrestricted 360° spherical orbit, pan, pinch-zoom, pointer capture, and touch-action: none', () => {
+    const sceneSrc = fs.readFileSync(
+      path.join(WEB_ROOT, 'src/graphics/hypervisorCorridorScene.ts'),
+      'utf-8',
+    );
+    const cssSrc = fs.readFileSync(path.join(WEB_ROOT, 'src/styles/obsidian.css'), 'utf-8');
+    expect(sceneSrc).toContain('new THREE.Spherical()');
+    expect(sceneSrc).toContain('setPointerCapture');
+    expect(sceneSrc).toContain('contextmenu');
+    expect(sceneSrc).toContain('pinchStartDist');
+    expect(sceneSrc).toContain('applyCorridorCutaway');
+    expect(sceneSrc).not.toContain('Math.max(-1.25, Math.min(1.25');
+    expect(cssSrc).toContain('touch-action: none');
   });
 });

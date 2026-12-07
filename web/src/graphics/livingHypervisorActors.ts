@@ -97,6 +97,7 @@ function orientCylinderBetween(
 
 export interface LivingHypervisorActorsRig {
   readonly root: THREE.Group;
+  setOverheadVisible(visible: boolean): void;
   update(
     dt: number,
     elapsedSec: number,
@@ -1117,6 +1118,9 @@ export function createLivingHypervisorActors(
 
   return {
     root,
+    setOverheadVisible(visible: boolean) {
+      gantryCrownBars.visible = visible;
+    },
     update(dt, elapsedSec, phase, phaseElapsedSec, motionPaused) {
       const safeDt = Math.min(0.05, Math.max(0, dt));
       if (!motionPaused) {

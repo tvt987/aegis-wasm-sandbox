@@ -58,6 +58,39 @@ export interface ChamberCalloutPayload {
   readonly tone: 'isolated' | 'preempted' | 'trapped';
 }
 
+export interface CorridorCutawayVisibility {
+  readonly showWestGantryLegs: boolean;
+  readonly showEastGantryLegs: boolean;
+  readonly showOverheadGantry: boolean;
+  readonly showNorthCoreMonolith: boolean;
+}
+
+/**
+ * Wave 22 Directional 360° Corridor Cutaway:
+ * Keeps far-side gantry architecture and the Host Runtime Core Monolith visible as depth
+ * framing while peeling away near-side legs, overhead arches/lightbars, or the rear monolith
+ * whenever the camera orbits behind, beside, or high above the 2x4 Wasm corridor.
+ */
+export function computeCorridorCutawayVisibility(
+  camX: number,
+  camY: number,
+  camZ: number,
+): CorridorCutawayVisibility {
+  return {
+    showWestGantryLegs: camX > -5.4,
+    showEastGantryLegs: camX < 5.4,
+    showOverheadGantry: camY < 6.6 && Math.abs(camX) < 10.5,
+    showNorthCoreMonolith: camZ > -7.2,
+  };
+}
+
+function normalizeAngleDelta(fromRad: number, toRad: number): number {
+  let delta = (toRad - fromRad) % (Math.PI * 2);
+  if (delta > Math.PI) delta -= Math.PI * 2;
+  if (delta < -Math.PI) delta += Math.PI * 2;
+  return delta;
+}
+
 export interface HypervisorCorridorOptions {
   readonly container: HTMLElement;
   readonly initialFleet: readonly FleetVaultRuntimeState[];
@@ -281,17 +314,19 @@ export class HypervisorCorridorController {
   private readonly busLines: THREE.LineSegments;
   private readonly busLineColors: Float32Array;
   private readonly coreBeaconMat: THREE.MeshStandardMaterial;
+  private readonly coreGroup: THREE.Group;
+  private readonly gantryWestLegsInstanced: THREE.InstancedMesh;
+  private readonly gantryEastLegsInstanced: THREE.InstancedMesh;
+  private readonly gantryOverheadArchInstanced: THREE.InstancedMesh;
+  private readonly ceilingBarInst: THREE.InstancedMesh;
   private readonly livingActors: LivingHypervisorActorsRig;
 
   // Balanced asymmetric corridor camera framing ALL 8 bays + central copper trench + T08 foreground!
-  private readonly camCurrentPos = new THREE.Vector3(-2.35, 6.25, 14.1);
-  private readonly camTargetPos = new THREE.Vector3(-2.35, 6.25, 14.1);
   private readonly lookCurrent = new THREE.Vector3(0.15, 1.35, -0.35);
   private readonly lookTarget = new THREE.Vector3(0.15, 1.35, -0.35);
-  private orbitYawOffset = 0;
-  private orbitPitchOffset = 0;
-  private zoomScale = 1.0;
-  private targetZoomScale = 1.0;
+  private readonly sphericalCurrent = new THREE.Spherical();
+  private readonly sphericalTarget = new THREE.Spherical();
+  private userHasOrbited = false;
 
   private activePreset: CameraPreset;
   private activeAtmosphere: LightingAtmosphere;
@@ -306,7 +341,11 @@ export class HypervisorCorridorController {
   private viewportW = 1024;
   private viewportH = 640;
 
-  private isDragging = false;
+  private dragMode: 'none' | 'orbit' | 'pan' = 'none';
+  private activePointerId: number | null = null;
+  private readonly activePointers = new Map<number, { x: number; y: number }>();
+  private pinchStartDist = 0;
+  private pinchStartRadius = 15.0;
   private dragStartX = 0;
   private dragStartY = 0;
   private lastPtrX = 0;
@@ -321,6 +360,12 @@ export class HypervisorCorridorController {
   private readonly scratchColor = new THREE.Color();
   private readonly scratchCamOffset = new THREE.Vector3();
   private readonly scratchFinalCamPos = new THREE.Vector3();
+  private readonly scratchDesiredCam = new THREE.Vector3();
+  private readonly scratchDesiredSph = new THREE.Spherical();
+  private readonly scratchPanRight = new THREE.Vector3();
+  private readonly scratchPanForward = new THREE.Vector3();
+  private readonly scratchCamForward = new THREE.Vector3();
+  private readonly scratchUpAxis = new THREE.Vector3(0, 1, 0);
   private readonly scratchNdc = new THREE.Vector2();
   private readonly scratchRaycaster = new THREE.Raycaster();
   private readonly scratchProj = new THREE.Vector3();
@@ -370,9 +415,12 @@ export class HypervisorCorridorController {
     );
     this.scene.fog = this.fog;
 
-    this.camera = new THREE.PerspectiveCamera(40, 16 / 10, 0.25, 110);
-    this.camera.position.copy(this.camCurrentPos);
+    this.camera = new THREE.PerspectiveCamera(40, 16 / 10, 0.25, 120);
+    this.camera.position.set(-2.35, 6.25, 14.1);
     this.camera.lookAt(this.lookCurrent);
+    this.scratchCamOffset.copy(this.camera.position).sub(this.lookCurrent);
+    this.sphericalCurrent.setFromVector3(this.scratchCamOffset);
+    this.sphericalTarget.copy(this.sphericalCurrent);
 
     this.runtime = new StudioStageRuntime({
       container: options.container,
@@ -631,8 +679,9 @@ export class HypervisorCorridorController {
     ribbonR.position.set(0.36, -0.14, -0.4);
     this.scene.add(ribbonR);
 
-    // 4. Far-End Host Runtime Core Monolith (z = -9.8, anchors corridor vanishing point)
+    // 4. Far-End Host Runtime Core Monolith (z = -9.8, anchors corridor vanishing point; auto-cutaway from rear 180°)
     const coreGroup = new THREE.Group();
+    coreGroup.name = 'host-runtime-core-monolith';
     coreGroup.position.set(0, 0, -9.8);
     const corePlinth = new THREE.Mesh(reg.track(new THREE.BoxGeometry(4.4, 0.5, 2.2)), carbonMat);
     corePlinth.position.y = 0.25;
@@ -671,39 +720,64 @@ export class HypervisorCorridorController {
     const coreSpine = new THREE.Mesh(reg.track(new THREE.BoxGeometry(0.28, 3.6, 0.24)), this.coreBeaconMat);
     coreSpine.position.set(0, 2.45, 1.18);
     coreGroup.add(coreSpine);
+    this.coreGroup = coreGroup;
     this.scene.add(coreGroup);
 
-    // 5. Overhead Arched Titanium Gantry Ribs (1 InstancedMesh = 1 draw call!)
-    const gantryPoints = [
+    // 5. Overhead Arched Titanium Gantry Ribs split into directional cutaway wings (West legs / East legs / Overhead arches)
+    const gantryZStations = [-8.4, -4.4, -0.4, 3.6, 7.6];
+    const westLegCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-6.8, 0.2, 0),
+      new THREE.Vector3(-6.62, 2.7, 0),
+      new THREE.Vector3(-6.4, 5.2, 0),
+    ]);
+    const eastLegCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(6.8, 0.2, 0),
+      new THREE.Vector3(6.62, 2.7, 0),
+      new THREE.Vector3(6.4, 5.2, 0),
+    ]);
+    const overheadArchCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-6.4, 5.2, 0),
       new THREE.Vector3(-3.6, 6.55, 0),
       new THREE.Vector3(0, 6.85, 0),
       new THREE.Vector3(3.6, 6.55, 0),
       new THREE.Vector3(6.4, 5.2, 0),
-      new THREE.Vector3(6.8, 0.2, 0),
-    ];
-    const gantryCurve = new THREE.CatmullRomCurve3(gantryPoints);
-    const gantryGeo = reg.track(new THREE.TubeGeometry(gantryCurve, 22, 0.15, 7, false));
-    const gantryZStations = [-8.4, -4.4, -0.4, 3.6, 7.6];
-    const gantryInstanced = new THREE.InstancedMesh(gantryGeo, titaniumMat, gantryZStations.length);
-    gantryInstanced.receiveShadow = true;
+    ]);
+
+    const westLegGeo = reg.track(new THREE.TubeGeometry(westLegCurve, 8, 0.15, 7, false));
+    const eastLegGeo = reg.track(new THREE.TubeGeometry(eastLegCurve, 8, 0.15, 7, false));
+    const overheadArchGeo = reg.track(new THREE.TubeGeometry(overheadArchCurve, 16, 0.15, 7, false));
+
+    this.gantryWestLegsInstanced = new THREE.InstancedMesh(westLegGeo, titaniumMat, gantryZStations.length);
+    this.gantryEastLegsInstanced = new THREE.InstancedMesh(eastLegGeo, titaniumMat, gantryZStations.length);
+    this.gantryOverheadArchInstanced = new THREE.InstancedMesh(overheadArchGeo, titaniumMat, gantryZStations.length);
+    this.gantryWestLegsInstanced.receiveShadow = true;
+    this.gantryEastLegsInstanced.receiveShadow = true;
+    this.gantryOverheadArchInstanced.receiveShadow = true;
+
     for (let i = 0; i < gantryZStations.length; i++) {
       this.scratchDummyMat.makeTranslation(0, 0, gantryZStations[i]);
-      gantryInstanced.setMatrixAt(i, this.scratchDummyMat);
+      this.gantryWestLegsInstanced.setMatrixAt(i, this.scratchDummyMat);
+      this.gantryEastLegsInstanced.setMatrixAt(i, this.scratchDummyMat);
+      this.gantryOverheadArchInstanced.setMatrixAt(i, this.scratchDummyMat);
     }
-    gantryInstanced.instanceMatrix.needsUpdate = true;
-    this.scene.add(gantryInstanced);
+    this.gantryWestLegsInstanced.instanceMatrix.needsUpdate = true;
+    this.gantryEastLegsInstanced.instanceMatrix.needsUpdate = true;
+    this.gantryOverheadArchInstanced.instanceMatrix.needsUpdate = true;
+    this.scene.add(
+      this.gantryWestLegsInstanced,
+      this.gantryEastLegsInstanced,
+      this.gantryOverheadArchInstanced,
+    );
 
     const ceilingBarGeo = reg.track(new THREE.BoxGeometry(0.24, 0.08, 16.4));
     const ceilingBarMat = reg.track(new THREE.MeshBasicMaterial({ color: '#e0f2fe' }));
-    const ceilingBarInst = new THREE.InstancedMesh(ceilingBarGeo, ceilingBarMat, 2);
+    this.ceilingBarInst = new THREE.InstancedMesh(ceilingBarGeo, ceilingBarMat, 2);
     this.scratchDummyMat.makeTranslation(-2.4, 6.45, -0.4);
-    ceilingBarInst.setMatrixAt(0, this.scratchDummyMat);
+    this.ceilingBarInst.setMatrixAt(0, this.scratchDummyMat);
     this.scratchDummyMat.makeTranslation(2.4, 6.45, -0.4);
-    ceilingBarInst.setMatrixAt(1, this.scratchDummyMat);
-    ceilingBarInst.instanceMatrix.needsUpdate = true;
-    this.scene.add(ceilingBarInst);
+    this.ceilingBarInst.setMatrixAt(1, this.scratchDummyMat);
+    this.ceilingBarInst.instanceMatrix.needsUpdate = true;
+    this.scene.add(this.ceilingBarInst);
 
     // 6. Build 8 Sculpted Flanged Quartz Memory-Isolation Chambers (<= 65 draw calls, ~38k tris!)
     const plinthGeo = reg.track(new THREE.CylinderGeometry(1.18, 1.32, 0.34, 8));
@@ -1005,6 +1079,7 @@ export class HypervisorCorridorController {
     selectedTenantId: string,
   ): void {
     if (this.isDisposed) return;
+    const tenantChanged = selectedTenantId !== this.selectedTenantId;
     this.selectedTenantId = selectedTenantId;
 
     let waferCursor = 0;
@@ -1101,7 +1176,11 @@ export class HypervisorCorridorController {
     const colorAttr = this.busLines.geometry.getAttribute('color') as THREE.BufferAttribute;
     colorAttr.needsUpdate = true;
 
-    if ((this.activePreset === 'macro' || this.activePreset === 'tenant') && !this.tourState.active) {
+    if (
+      tenantChanged &&
+      (this.activePreset === 'macro' || this.activePreset === 'tenant') &&
+      !this.tourState.active
+    ) {
       this.applyCameraPreset('macro', false);
     }
 
@@ -1175,10 +1254,7 @@ export class HypervisorCorridorController {
 
   public startTour(startStopIndex = 0): void {
     if (this.isDisposed) return;
-    this.orbitYawOffset = 0;
-    this.orbitPitchOffset = 0;
-    this.zoomScale = 1.0;
-    this.targetZoomScale = 1.0;
+    this.userHasOrbited = false;
     this.tourLastWallMs = performance.now();
     this.tourState = startGuidedTour(
       [this.camera.position.x, this.camera.position.y, this.camera.position.z],
@@ -1207,17 +1283,31 @@ export class HypervisorCorridorController {
   private cancelTourSilently(notify: boolean): void {
     if (!this.tourState.active) return;
     const prevStopIndex = this.tourState.stopIndex;
-    this.camCurrentPos.copy(this.camera.position);
-    this.camTargetPos.copy(this.camera.position);
     this.lookTarget.copy(this.lookCurrent);
-    this.orbitYawOffset = 0;
-    this.orbitPitchOffset = 0;
-    this.zoomScale = 1.0;
-    this.targetZoomScale = 1.0;
+    this.scratchCamOffset.copy(this.camera.position).sub(this.lookCurrent);
+    this.sphericalCurrent.setFromVector3(this.scratchCamOffset);
+    this.sphericalCurrent.radius = Math.max(4.6, Math.min(26.5, this.sphericalCurrent.radius));
+    this.sphericalCurrent.phi = Math.max(0.1, Math.min(1.46, this.sphericalCurrent.phi));
+    this.sphericalTarget.copy(this.sphericalCurrent);
+    this.userHasOrbited = true;
     this.tourState = cancelGuidedTour(this.tourState);
     if (notify) {
       this.onTourStateChange?.(false, prevStopIndex);
     }
+  }
+
+  private applyCorridorCutaway(): void {
+    const cut = computeCorridorCutawayVisibility(
+      this.camera.position.x,
+      this.camera.position.y,
+      this.camera.position.z,
+    );
+    this.gantryWestLegsInstanced.visible = cut.showWestGantryLegs;
+    this.gantryEastLegsInstanced.visible = cut.showEastGantryLegs;
+    this.gantryOverheadArchInstanced.visible = cut.showOverheadGantry;
+    this.ceilingBarInst.visible = cut.showOverheadGantry;
+    this.livingActors.setOverheadVisible(cut.showOverheadGantry);
+    this.coreGroup.visible = cut.showNorthCoreMonolith;
   }
 
   public applyCameraPreset(preset: CameraPreset, snapImmediate = false): void {
@@ -1225,32 +1315,50 @@ export class HypervisorCorridorController {
       this.cancelTourSilently(true);
     }
     this.activePreset = preset;
-    this.orbitYawOffset = 0;
-    this.orbitPitchOffset = 0;
-    this.targetZoomScale = 1.0;
+    this.userHasOrbited = false;
 
     if (preset === 'macro' || preset === 'tenant') {
       const rig =
         this.chambers.find((c) => c.tenantId === this.selectedTenantId) ?? this.chambers[7];
       const inwardX = -rig.bankSign * 3.35;
-      this.camTargetPos.set(rig.position.x + inwardX, 2.75, rig.position.z + 3.45);
+      this.scratchDesiredCam.set(rig.position.x + inwardX, 2.75, rig.position.z + 3.45);
       this.lookTarget.set(rig.position.x, 1.75, rig.position.z);
     } else if (preset === 'bus') {
-      this.camTargetPos.set(0.0, 1.85, 11.4);
+      this.scratchDesiredCam.set(0.0, 1.85, 11.4);
       this.lookTarget.set(0.0, 1.12, -5.6);
     } else if (preset === 'topdown') {
-      this.camTargetPos.set(0.0, 17.2, 4.4);
+      this.scratchDesiredCam.set(0.0, 17.2, 4.4);
       this.lookTarget.set(0.0, 0.7, -0.35);
     } else {
       // Unobstructed asymmetric 2x4 Linear Corridor Hero framing ALL 8 bays + copper WIT trench + T08!
-      this.camTargetPos.set(-2.35, 6.25, 14.1);
+      this.scratchDesiredCam.set(-2.35, 6.25, 14.1);
       this.lookTarget.set(0.15, 1.35, -0.35);
     }
 
+    this.scratchCamOffset.copy(this.scratchDesiredCam).sub(this.lookTarget);
+    this.scratchDesiredSph.setFromVector3(this.scratchCamOffset);
+    this.scratchDesiredSph.radius = Math.max(4.6, Math.min(26.5, this.scratchDesiredSph.radius));
+    this.scratchDesiredSph.phi = Math.max(0.1, Math.min(1.46, this.scratchDesiredSph.phi));
+
     if (snapImmediate) {
-      this.camCurrentPos.copy(this.camTargetPos);
       this.lookCurrent.copy(this.lookTarget);
-      this.zoomScale = 1.0;
+      this.sphericalCurrent.copy(this.scratchDesiredSph);
+      this.sphericalTarget.copy(this.scratchDesiredSph);
+      this.scratchCamOffset.setFromSpherical(this.sphericalCurrent);
+      this.camera.position.copy(this.lookCurrent).add(this.scratchCamOffset);
+      this.camera.position.y = Math.max(1.05, this.camera.position.y);
+      this.camera.lookAt(this.lookCurrent);
+      this.applyCorridorCutaway();
+    } else {
+      const shortestDelta = normalizeAngleDelta(
+        this.sphericalCurrent.theta,
+        this.scratchDesiredSph.theta,
+      );
+      this.sphericalTarget.set(
+        this.scratchDesiredSph.radius,
+        this.scratchDesiredSph.phi,
+        this.sphericalCurrent.theta + shortestDelta,
+      );
     }
   }
 
@@ -1258,7 +1366,11 @@ export class HypervisorCorridorController {
     if (this.tourState.active) {
       this.cancelTourSilently(true);
     }
-    this.targetZoomScale = Math.max(0.55, Math.min(1.65, this.targetZoomScale * deltaFactor));
+    this.userHasOrbited = true;
+    this.sphericalTarget.radius = Math.max(
+      4.6,
+      Math.min(26.5, this.sphericalTarget.radius * deltaFactor),
+    );
   }
 
   public resetCamera(): void {
@@ -1364,40 +1476,52 @@ export class HypervisorCorridorController {
         }
       }
       const pose = evaluateGuidedTourPose(this.tourState, this.scratchTourPose);
-      this.camCurrentPos.set(pose.posX, pose.posY, pose.posZ);
-      this.camTargetPos.copy(this.camCurrentPos);
       this.lookCurrent.set(pose.targetX, pose.targetY, pose.targetZ);
       this.lookTarget.copy(this.lookCurrent);
-      this.camera.position.copy(this.camCurrentPos);
+      this.camera.position.set(pose.posX, pose.posY, pose.posZ);
       this.camera.lookAt(this.lookCurrent);
+      this.scratchCamOffset.copy(this.camera.position).sub(this.lookCurrent);
+      this.sphericalCurrent.setFromVector3(this.scratchCamOffset);
+      this.sphericalTarget.copy(this.sphericalCurrent);
     } else {
-      dampVector3(this.camCurrentPos, this.camTargetPos, 6.2, dt);
-      dampVector3(this.lookCurrent, this.lookTarget, 6.8, dt);
-      this.zoomScale = dampValue(this.zoomScale, this.targetZoomScale, 7.5, dt);
+      const orbitDamp = this.dragMode !== 'none' ? 12.8 : 6.4;
+      dampVector3(this.lookCurrent, this.lookTarget, orbitDamp, dt);
+      this.sphericalCurrent.radius = dampValue(
+        this.sphericalCurrent.radius,
+        this.sphericalTarget.radius,
+        orbitDamp,
+        dt,
+      );
+      this.sphericalCurrent.phi = dampValue(
+        this.sphericalCurrent.phi,
+        this.sphericalTarget.phi,
+        orbitDamp,
+        dt,
+      );
+      this.sphericalCurrent.theta = dampValue(
+        this.sphericalCurrent.theta,
+        this.sphericalTarget.theta,
+        orbitDamp,
+        dt,
+      );
 
       const idleYaw =
-        !this.orbitPaused && this.activePreset === 'corridor'
-          ? Math.sin(elapsedSec * 0.22) * 0.035
+        !this.orbitPaused && !this.userHasOrbited && this.activePreset === 'corridor'
+          ? Math.sin(elapsedSec * 0.22) * 0.032
           : 0;
-      const totalYaw = this.orbitYawOffset + idleYaw;
 
-      this.scratchCamOffset.copy(this.camCurrentPos).sub(this.lookCurrent);
-      this.scratchCamOffset.multiplyScalar(this.zoomScale);
-
-      const cosY = Math.cos(totalYaw);
-      const sinY = Math.sin(totalYaw);
-      const rx = this.scratchCamOffset.x * cosY - this.scratchCamOffset.z * sinY;
-      const rz = this.scratchCamOffset.x * sinY + this.scratchCamOffset.z * cosY;
-      const ry = Math.max(1.15, this.scratchCamOffset.y + this.orbitPitchOffset * 5.2);
-
-      this.scratchFinalCamPos.set(
-        this.lookCurrent.x + rx,
-        this.lookCurrent.y + ry,
-        this.lookCurrent.z + rz,
+      this.scratchCamOffset.setFromSphericalCoords(
+        this.sphericalCurrent.radius,
+        this.sphericalCurrent.phi,
+        this.sphericalCurrent.theta + idleYaw,
       );
+      this.scratchFinalCamPos.copy(this.lookCurrent).add(this.scratchCamOffset);
+      this.scratchFinalCamPos.y = Math.max(1.05, this.scratchFinalCamPos.y);
       this.camera.position.copy(this.scratchFinalCamPos);
       this.camera.lookAt(this.lookCurrent);
     }
+
+    this.applyCorridorCutaway();
 
     // Project single active callout pin safely inside viewport bounds (never clips right edge!)
     const activeCalloutId = this.hoveredTenantId ?? this.selectedTenantId;
@@ -1429,20 +1553,60 @@ export class HypervisorCorridorController {
   };
 
   private readonly handlePointerDown = (e: PointerEvent): void => {
-    if (e.button !== 0) return;
-    this.isDragging = true;
+    const canvas = this.runtime.renderer.domElement;
+    this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (this.activePointers.size === 2) {
+      const pts = Array.from(this.activePointers.values());
+      this.pinchStartDist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+      this.pinchStartRadius = this.sphericalTarget.radius;
+      this.dragMode = 'none';
+      this.activePointerId = null;
+      return;
+    }
+
+    const isPanButton = e.button === 2 || e.button === 1 || (e.button === 0 && e.shiftKey);
+    if (!isPanButton && e.button !== 0) return;
+
+    this.dragMode = isPanButton ? 'pan' : 'orbit';
+    this.activePointerId = e.pointerId;
     this.dragStartX = e.clientX;
     this.dragStartY = e.clientY;
     this.lastPtrX = e.clientX;
     this.lastPtrY = e.clientY;
     this.dragMovedPx = 0;
+    canvas.style.cursor = 'grabbing';
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Synthetic pointer events without active OS pointer capture
+    }
   };
 
   private lastHoverRaycastMs = 0;
 
   private readonly handlePointerMove = (e: PointerEvent): void => {
     const canvas = this.runtime.renderer.domElement;
-    if (this.isDragging) {
+
+    if (this.activePointers.has(e.pointerId)) {
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.activePointers.size === 2) {
+        const pts = Array.from(this.activePointers.values());
+        const dist = Math.max(10, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        if (this.tourState.active) {
+          this.cancelTourSilently(true);
+        }
+        this.userHasOrbited = true;
+        const scale = this.pinchStartDist / dist;
+        this.sphericalTarget.radius = Math.max(
+          4.6,
+          Math.min(26.5, this.pinchStartRadius * scale),
+        );
+        return;
+      }
+    }
+
+    if (this.dragMode !== 'none' && (this.activePointerId === null || e.pointerId === this.activePointerId)) {
       const dx = e.clientX - this.lastPtrX;
       const dy = e.clientY - this.lastPtrY;
       this.lastPtrX = e.clientX;
@@ -1453,8 +1617,30 @@ export class HypervisorCorridorController {
         this.cancelTourSilently(true);
       }
 
-      this.orbitYawOffset = Math.max(-1.25, Math.min(1.25, this.orbitYawOffset - dx * 0.0055));
-      this.orbitPitchOffset = Math.max(-0.42, Math.min(0.68, this.orbitPitchOffset + dy * 0.0035));
+      this.userHasOrbited = true;
+      if (this.dragMode === 'orbit') {
+        // Silky unrestricted 360° spherical orbit (natural CAD OrbitControls feel)
+        this.sphericalTarget.theta -= dx * 0.0068;
+        this.sphericalTarget.phi = Math.max(
+          0.1,
+          Math.min(1.46, this.sphericalTarget.phi - dy * 0.0056),
+        );
+      } else if (this.dragMode === 'pan') {
+        const panScale = this.sphericalCurrent.radius * 0.00145;
+        this.camera.getWorldDirection(this.scratchCamForward);
+        this.scratchPanRight
+          .crossVectors(this.scratchCamForward, this.scratchUpAxis)
+          .normalize();
+        this.scratchPanForward
+          .crossVectors(this.scratchUpAxis, this.scratchPanRight)
+          .normalize();
+
+        this.lookTarget.addScaledVector(this.scratchPanRight, -dx * panScale);
+        this.lookTarget.addScaledVector(this.scratchPanForward, dy * panScale * 0.85);
+        this.lookTarget.y = Math.max(0.6, Math.min(4.4, this.lookTarget.y + dy * panScale * 0.25));
+        this.lookTarget.x = Math.max(-6.5, Math.min(6.5, this.lookTarget.x));
+        this.lookTarget.z = Math.max(-8.5, Math.min(8.5, this.lookTarget.z));
+      }
       return;
     }
 
@@ -1476,11 +1662,26 @@ export class HypervisorCorridorController {
   };
 
   private readonly handlePointerUp = (e: PointerEvent): void => {
-    if (!this.isDragging) return;
-    this.isDragging = false;
+    const canvas = this.runtime.renderer.domElement;
+    this.activePointers.delete(e.pointerId);
+    if (canvas.hasPointerCapture?.(e.pointerId)) {
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore if already released
+      }
+    }
+
+    const prevMode = this.dragMode;
+    if (this.activePointerId === e.pointerId || this.activePointers.size === 0) {
+      this.dragMode = 'none';
+      this.activePointerId = null;
+      canvas.style.cursor = this.hoveredTenantId ? 'pointer' : 'grab';
+    }
+
+    if (prevMode !== 'orbit') return;
     const totalMove = Math.hypot(e.clientX - this.dragStartX, e.clientY - this.dragStartY);
     if (totalMove < 7 && this.dragMovedPx < 9) {
-      const canvas = this.runtime.renderer.domElement;
       const rect = canvas.getBoundingClientRect();
       this.scratchNdc.set(
         ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -1497,16 +1698,25 @@ export class HypervisorCorridorController {
     }
   };
 
+  private readonly handlePointerCancel = (e: PointerEvent): void => {
+    this.activePointers.delete(e.pointerId);
+    this.dragMode = 'none';
+    this.activePointerId = null;
+    this.runtime.renderer.domElement.style.cursor = 'grab';
+  };
+
   private readonly handlePointerLeave = (): void => {
-    this.isDragging = false;
-    this.hoveredTenantId = null;
+    if (this.dragMode === 'none') {
+      this.hoveredTenantId = null;
+    }
+  };
+
+  private readonly handleContextMenu = (e: MouseEvent): void => {
+    e.preventDefault();
   };
 
   // Rule 12: NEVER call e.preventDefault() on bare mouse wheel; zoom ONLY on Ctrl/Meta/Alt + Wheel
   private readonly handleWheel = (e: WheelEvent): void => {
-    if (this.tourState.active) {
-      this.cancelTourSilently(true);
-    }
     if (e.ctrlKey || e.metaKey || e.altKey) {
       e.preventDefault();
       const factor = e.deltaY > 0 ? 1.08 : 0.92;
@@ -1517,10 +1727,14 @@ export class HypervisorCorridorController {
   private attachPointerEvents(): void {
     const canvas = this.runtime.renderer.domElement;
     canvas.style.cursor = 'grab';
+    canvas.style.touchAction = 'none';
+    canvas.style.userSelect = 'none';
     canvas.addEventListener('pointerdown', this.handlePointerDown);
     window.addEventListener('pointermove', this.handlePointerMove, { passive: true });
     window.addEventListener('pointerup', this.handlePointerUp);
+    window.addEventListener('pointercancel', this.handlePointerCancel);
     canvas.addEventListener('pointerleave', this.handlePointerLeave);
+    canvas.addEventListener('contextmenu', this.handleContextMenu);
     canvas.addEventListener('wheel', this.handleWheel, { passive: false });
   }
 
@@ -1531,7 +1745,9 @@ export class HypervisorCorridorController {
     canvas.removeEventListener('pointerdown', this.handlePointerDown);
     window.removeEventListener('pointermove', this.handlePointerMove);
     window.removeEventListener('pointerup', this.handlePointerUp);
+    window.removeEventListener('pointercancel', this.handlePointerCancel);
     canvas.removeEventListener('pointerleave', this.handlePointerLeave);
+    canvas.removeEventListener('contextmenu', this.handleContextMenu);
     canvas.removeEventListener('wheel', this.handleWheel);
     this.runtime.dispose();
   }
