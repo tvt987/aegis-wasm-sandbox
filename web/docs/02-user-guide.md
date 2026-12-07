@@ -14,7 +14,7 @@ Khi mở **AegisWasm**, không gian làm việc được tổ chức thành 3 t�
    - Nút **Docs & Tech / Tài Liệu** mở trình đọc tài liệu kỹ thuật tích hợp (tự động tạm dừng WebGL nền để tiết kiệm 100% GPU khi đọc).
    - Nút **KEYS ? / PHÍM ?** mở bảng phím tắt và nút **EN | VI** chuyển đổi toàn bộ giao diện Anh / Việt tức thì.
 2. **Khung Hero phía trên (Split Hero Workspace):**
-   - **Bên trái:** Hành lang cách ly 3D WebGL2 hiển thị 8 buồng tenant (`T01..T08`), trục WIT Bus trung tâm, kỹ sư **Security Hypervisor Operator** tại bảng điều khiển WASI và **Rogue Payload Intruder Drone** trong lồng cách ly xanh ngọc.
+   - **Bên trái:** Hành lang cách ly 3D WebGL2 hiển thị 8 buồng tenant (`T01..T08`), trục WIT Bus trung tâm, **Autonomous Magnetic Containment Interceptor Drone** tuần tra dọc ray WIT, **Articulated WASI Capability-Gate Scanner Arm** cạnh trạm WASI Console và **Mechanical `PROT_NONE` Blast-Shutter** bao quanh buồng `T08`.
    - **Bên phải (340px):** **Chamber Telemetry & 2x4 Isolation Bay Rack** — nút thao tác 1 chạm cho buồng đang chọn, 4 thẻ chỉ số trực tiếp và sơ đồ 8 buồng chia thành `Left Bank (T01-T04)` và `Right Bank (T05-T08)`.
 3. **Bàn Kiểm Chứng Chuyên Sâu (Hypervisor Diagnostics & Verification Workbench):**
    - Cuộn xuống dưới (hoặc nhấn `Deep Workbench -> WIT Capability Matrix`, hoặc bấm phím `1`–`4`) để truy cập 4 phòng lab chuyên sâu đồng bộ trực tiếp với cảnh 3D.
@@ -31,7 +31,7 @@ Khi mở **AegisWasm**, không gian làm việc được tổ chức thành 3 t�
 ### 4 Góc nhìn Camera (Camera Presets)
 | Nút (EN / VI) | Góc quan sát / Viewpoint Focus |
 | :--- | :--- |
-| **Corridor Hero / Hành Lang** | Góc toàn cảnh chính diện bao quát cả 8 buồng `T01..T08`, Security Operator, WASI Console và lồng cách ly drone. |
+| **Corridor Hero / Hành Lang** | Góc toàn cảnh chính diện bao quát cả 8 buồng `T01..T08`, Interceptor Drone trên trục WIT Bus, WASI Console, Tay Quét Laser và van chắn `T08`. |
 | **Chamber Macro / Cận Buồng** | Phóng cận cảnh vào buồng tenant đang được chọn để quan sát từng lát wafer bộ nhớ 64 KiB, vòng gas plasma và màn chắn `PROT_NONE`. |
 | **WIT Bus / Trục WIT** | Góc nhìn dọc theo trục **Host Runtime WIT Bus** trung tâm và dòng gói tin Canonical ABI di chuyển giữa các buồng. |
 | **Top-Down / Từ Trên** | Góc nhìn trực giao từ trên xuống để đối chiếu phân bố dãy trái (`T01-T04`), dãy phải (`T05-T08`) và vị trí các xung rào bộ nhớ. |
@@ -50,23 +50,23 @@ Khi mở **AegisWasm**, không gian làm việc được tổ chức thành 3 t�
 Thanh **LIVE OPS / VẬN HÀNH** ở góc dưới bên trái khung 3D cho phép theo dõi tự động (`Auto: ON`, mỗi pha `14.0s`) hoặc bấm chọn trực tiếp từng pha kịch bản (chọn thủ công sẽ tạm ghim pha đó và đặt `Auto: OFF` để bạn quan sát kỹ):
 
 ### Pha 01 — `Cold Start` / `Khởi Động 0.4ms`
-- **Tín hiệu HUD:** `0.4ms CoW LAUNCH · 8 PODS ARMED` (màu xanh lam Cobalt `#38bdf8`).
-- **Diễn biến 3D:** 4 vòm khởi động màu lam quét liên tục dọc hành lang, 8 vòng hào quang dâng lên quanh 8 buồng `T01..T08`. **Security Hypervisor Operator** kiểm tra ổn định trên WASI Capability & Fuel Meter Console (6 thanh gas ở mức cao). Drone đỏ thẫm vẫn rình rập ở rìa ngoài gần `T08`.
+- **Tín hiệu HUD:** `0.4ms CoW · DRONE PATROL ARMED` (màu xanh lam Cobalt `#38bdf8`).
+- **Diễn biến 3D:** 4 vòm khởi động màu lam quét liên tục dọc hành lang, 8 vòng hào quang dâng lên quanh 8 buồng `T01..T08`. **Autonomous Magnetic Containment Interceptor Drone** lướt tuần tra dọc ray WIT Bus trung tâm, trong khi **Articulated WASI Capability-Gate Scanner Arm** quét quạt laser xanh lam qua dãy buồng cách ly và van chắn cơ khí `PROT_NONE` trên `T08` mở sẵn sàng.
 - **Kịch bản đồng bộ:** `Healthy Fleet` trên `tenant-01-auth-jwt`.
 
 ### Pha 02 — `Rogue Intercept` / `Bắt Gọn Payload Độc`
-- **Tín hiệu HUD:** `SYSCALL PROBE TRAPPED · 0 B ESCAPE` (màu đỏ Crimson `#f87171` chuyển xanh ngọc `#10b981`).
-- **Diễn biến 3D:** Drone mã độc phóng từ `T08` hướng vào trục hành lang, lập tức bị khóa chặt trong **Emerald Containment Barrier Cube**. Tia vi phạm đỏ bắn từ `T08` và tia kiểm soát xanh ngọc phóng từ Console sang lồng cách ly. **Security Operator** quay đầu nhìn về phía lồng và nâng tay trái ra lệnh khóa cứng; vòng cách ly xoay tốc độ cao nhấp nháy đỏ-xanh ngọc.
+- **Tín hiệu HUD:** `DRONE CAGE ON T08 · 0 B ESCAPE` (màu đỏ Crimson `#f87171` chuyển xanh ngọc `#10b981`).
+- **Diễn biến 3D:** **Interceptor Drone** lao dọc trục WIT Bus vào vị trí đối diện `T08`, chụp trực tiếp **Electromagnetic Trap Cage** lục giác lên `T08` và phóng chùm tia khóa từ trường xanh ngọc kèm vòng xung năng lượng. Đồng thời **Mechanical `PROT_NONE` Blast-Shutter** 6 hàm sập chặt quanh `T08` khóa gọn lõi dị thường OOB bên trong, và **WASI Scanner Arm** khóa thẳng tia laser kiểm chứng vào cổ buồng `T08`.
 - **Kịch bản đồng bộ:** `OOB Escape Probe` trên `tenant-08-oob-probe`, kích hoạt bẫy phần cứng `WASM_TRAP_MEMORY_OOB_GUARD` tại `PROT_NONE` với `0 B` rò rỉ.
 
 ### Pha 03 — `Fuel Throttle` / `Cắt Nhiên Liệu CPU`
-- **Tín hiệu HUD:** `FUEL CLAMP 0% BLEED · EPOCH PREEMPT` (màu hổ phách Amber `#fbbf24`).
-- **Diễn biến 3D:** Cặp vòng kẹp nhiên liệu hổ phách (`Amber Instruction-Fuel Limiter Clamps`) siết chặt cả lồng cách ly lẫn buồng `T07` (`Rogue Spin-Loop`). Động cơ drone tắt dần, 6 thanh gas trên bảng điều khiển tụt xuống sát `0` và chuyển sang màu hổ phách. Operator thao tác tay phải tinh chỉnh ngưỡng ngắt gas xác định.
+- **Tín hiệu HUD:** `T08 CAGED · T07 FUEL CLAMP 0%` (màu hổ phách Amber `#fbbf24`).
+- **Diễn biến 3D:** **Interceptor Drone** duy trì tia khóa xanh ngọc giữ chặt lồng cách ly trên `T08` trong khi cặp vòng kẹp nhiên liệu hổ phách (`Amber Instruction-Fuel Limiter Clamps`) siết chặt buồng `T07` (`Rogue Spin-Loop`) và vòng giới hạn trên `T08`. **WASI Scanner Arm** xoay sang khóa tia hổ phách lên `T07` khi 6 thanh gas trên trạm Console tụt sát `0`.
 - **Kịch bản đồng bộ:** `Rogue Spin-Loop` trên `tenant-07-rogue-cpu` với trần gas `42,000` (`WASM_TRAP_OUT_OF_FUEL`).
 
 ### Pha 04 — `Zero-Escape` / `Cách Ly Tuyệt Đối`
-- **Tín hiệu HUD:** `ZERO-ESCAPE VERIFIED · AUDIT SIGNED` (màu xanh ngọc Emerald `#34d399`).
-- **Diễn biến 3D:** Drone bất động hoàn toàn trong lồng xanh ngọc thuần khiết. **Emerald Zero-Escape Isolation Integrity Crown** nâng lên và phát sáng rực rỡ cùng toàn bộ thanh giàn mái phía trên hành lang. **Security Operator** quay mặt về phía camera mỉm cười xác nhận hoàn tất kiểm toán `0 B` rò rỉ.
+- **Tín hiệu HUD:** `ZERO-ESCAPE · WASI SCAN SIGNED` (màu xanh ngọc Emerald `#34d399`).
+- **Diễn biến 3D:** Lồng bẫy `T08` thu gọn và van chắn cơ khí `PROT_NONE` mở về trạng thái xanh ngọc an toàn. **Interceptor Drone** nâng cao tuần tra giữa trục WIT Bus, **Emerald Zero-Escape Isolation Integrity Crown** phát sáng rực rỡ cùng 5 thanh giàn mái, và **WASI Scanner Arm** thực hiện lượt quét kiểm toán toàn cảnh `0 B` rò rỉ.
 - **Kịch bản đồng bộ:** `Healthy Fleet` toàn đội `8/8 ISOLATED`.
 
 ---

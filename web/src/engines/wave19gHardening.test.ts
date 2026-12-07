@@ -182,8 +182,13 @@ describe('Wave 19G Zero-Lag Hardening: Bundle Hygiene, Shadow Clamping & React T
 });
 
 describe('Wave 19G 4-Stop Guided Cinematic Camera Tour (C2 Smoothstep)', () => {
-  it('defines 4 bespoke hypervisor stops with bilingual titles and zero emojis', () => {
+  it('defines 4 bespoke hypervisor stops with bilingual titles, non-human Stop 01 focus, and zero emojis', () => {
     expect(WASM_GUIDED_TOUR_STOPS).toHaveLength(4);
+    expect(WASM_GUIDED_TOUR_STOPS[0].id).toBe('interceptor-console');
+    expect(WASM_GUIDED_TOUR_STOPS[0].titleEn).toContain('Containment Interceptor Drone');
+    expect(WASM_GUIDED_TOUR_STOPS[0].titleEn).toContain('WASI Console');
+    expect(WASM_GUIDED_TOUR_STOPS[0].titleEn).not.toMatch(/Engineer|Operator/i);
+    expect(WASM_GUIDED_TOUR_STOPS[0].titleVi).not.toMatch(/Kỹ Sư/i);
     const ids = new Set(WASM_GUIDED_TOUR_STOPS.map((s) => s.id));
     expect(ids.size).toBe(4);
     for (let i = 0; i < WASM_GUIDED_TOUR_STOPS.length; i++) {
@@ -241,7 +246,7 @@ describe('Wave 19G 4-Stop Guided Cinematic Camera Tour (C2 Smoothstep)', () => {
       targetY: 0,
       targetZ: 0,
       stopIndex: 0,
-      stopId: 'engineer-desk' as const,
+      stopId: 'interceptor-console' as const,
       glideProgress: 0,
       isDwelling: false,
     };

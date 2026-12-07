@@ -67,13 +67,13 @@ AegisWasm v3.0 giải quyết trực diện bài toán này bằng **WASI 0.2 Co
 
 ---
 
-## 4. Thế Giới Sống 3D / Living World 3D Actors
+## 4. Thế Giới Sống 3D / Context-Authentic Autonomous Robotics Actors
 
-Được xây dựng trong `web/src/graphics/livingHypervisorActors.ts` và điều phối bởi máy trạng thái thuần túy `web/src/engine/hypervisorActivityDirector.ts`, hành lang 3D tái hiện sống động 4 chu kỳ vận hành bảo mật thời gian thực:
+Được xây dựng trong `web/src/graphics/livingHypervisorActors.ts` và điều phối bởi máy trạng thái thuần túy `web/src/engine/hypervisorActivityDirector.ts`, hành lang 3D tái hiện sống động 4 chu kỳ vận hành bảo mật bằng hệ thống robot cách ly hypervisor tự hành (không dùng mô hình nhân vật người):
 
-- **Security Hypervisor Operator (Kỹ sư vận hành Hypervisor 3D):** Nhân vật 3D điêu khắc đầy đủ (kính AR bán trong suốt màu lục lam, áo khoác graphite đậm gắn huy hiệu vai xanh ngọc lục bảo, biểu cảm khuôn mặt rõ nét và cử động đầu/tay/thân mượt mà) đứng tại bệ kiểm soát cạnh **WASI Capability & Fuel Meter Console** (gồm 6 thanh nhiên liệu 3D chuyển động, ma trận 10 đèn LED bitmap WIT — 6 xanh ngọc an toàn, 4 đỏ chặn cứng — và vòng hào quang đo gas).
-- **Rogue Payload Intruder Drone (Drone mã độc hình tam giác đỏ thẫm):** Tác nhân tấn công mô phỏng lời gọi syscall / vượt biên bộ nhớ xuất phát từ buồng `T08`, bị chặn đứng và nhốt gọn bên trong **Emerald Containment Barrier Cube** (khối lập phương cách ly xanh ngọc bán trong suốt với 8 nút khóa góc `InstancedMesh` và cặp vòng cách ly đỏ-xanh xoay ngược chiều).
-- **Amber Instruction-Fuel Limiter Clamps:** Cặp vòng kẹp nhiên liệu màu hổ phách co thắt quanh lồng cách ly và buồng `T07` để cắt nguồn CPU khi phát hiện vòng lặp vô hạn.
+- **Autonomous Magnetic Containment Interceptor Drone (Drone Đánh Chặn Cách Ly Từ Trường):** Drone an ninh khung lục giác obsidian-ngọc lục bảo trang bị 4 động cơ đẩy đệm từ và vòng từ trường xoay ngược chiều, lướt dọc trục **WIT Bus** trung tâm bằng đồng-vàng, chụp trực tiếp **Electromagnetic Trap Cage** lên buồng `T08` trong pha `Rogue Intercept` & `Fuel Throttle` đồng thời phóng chùm tia khóa từ trường xanh ngọc kèm xung năng lượng.
+- **Articulated WASI Capability-Gate Scanner Arm & Mechanical `PROT_NONE` Blast-Shutter:** Cánh tay robot quét laser 3 trục đặt cạnh **WASI Capability & Fuel Meter Console** (6 thanh nhiên liệu 3D, ma trận 10 đèn LED bitmap WIT — 6 xanh ngọc an toàn, 4 đỏ chặn cứng — và vòng hào quang đo gas), quét dải laser quang học qua 2x4 buồng cách ly đồng thời kích hoạt **Van Chắn Cơ Khí `PROT_NONE` 6 hàm** khóa chặt cổ buồng `T08` bằng plasma xanh ngọc/đỏ thẫm.
+- **Amber Instruction-Fuel Limiter Clamps:** Cặp vòng kẹp nhiên liệu màu hổ phách co thắt quanh buồng `T07` và lồng cách ly `T08` để cắt nguồn CPU khi phát hiện vòng lặp vô hạn.
 - **Cold-Start Launch Beams, Memory-Guard Rail Pulses & Emerald Zero-Escape Crown:** 4 vòm khởi động màu lam quét dọc hành lang, 8 vòng hào quang khởi chạy trên từng buồng, 16 xung rào bộ nhớ chạy dọc đường ray và **Vương miện toàn vẹn cách ly Zero-Escape** tỏa sáng phía trên hành lang khi biên bản kiểm toán 0 byte rò rỉ được xác nhận.
 
 ---

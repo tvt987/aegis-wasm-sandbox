@@ -345,7 +345,7 @@ export class HypervisorCorridorController {
     targetY: 0,
     targetZ: 0,
     stopIndex: 0,
-    stopId: 'engineer-desk',
+    stopId: 'interceptor-console',
     glideProgress: 0,
     isDwelling: false,
   };
@@ -987,7 +987,7 @@ export class HypervisorCorridorController {
     this.busPacketInstancedMesh = new THREE.InstancedMesh(packetGeo, packetMat, 24);
     this.scene.add(this.busPacketInstancedMesh);
 
-    // 9. Wave 18 Living World Interactive Actors (Operator + WASI Console + Rogue Drone & Containment Cube)
+    // 9. Wave 21C Context-Authentic Non-Human Robotics (Interceptor Drone + WASI Scanner Arm + PROT_NONE Blast-Shutter)
     this.livingActors = createLivingHypervisorActors(reg);
     this.scene.add(this.livingActors.root);
 

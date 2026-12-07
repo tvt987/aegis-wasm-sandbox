@@ -16,7 +16,7 @@ import {
 
 const WEB_ROOT = path.resolve(__dirname, '../..');
 
-describe('Wave 18 Hypervisor Living World Activity Director', () => {
+describe('Wave 21C Hypervisor Autonomous Robotics Activity Director', () => {
   it('defines all 4 ordered choreography phases with valid linked scenarios and bilingual readouts', () => {
     expect(HYPERVISOR_ACTIVITY_PHASE_ORDER).toEqual([
       'cold-start',
@@ -69,7 +69,8 @@ describe('Wave 18 Hypervisor Living World Activity Director', () => {
     expect(state.transitionCount).toBe(2);
 
     // Advancing longer than duration while autoCycle is off keeps activePhase locked
-    const throttleSteps = Math.ceil(HYPERVISOR_ACTIVITY_PHASES['fuel-throttle'].durationSec / 0.05) + 5;
+    const throttleSteps =
+      Math.ceil(HYPERVISOR_ACTIVITY_PHASES['fuel-throttle'].durationSec / 0.05) + 5;
     for (let i = 0; i < throttleSteps; i++) {
       state = advanceActivityDirector(state, 0.05);
     }
@@ -82,40 +83,57 @@ describe('Wave 18 Hypervisor Living World Activity Director', () => {
     expect(state.activePhase).toBe('zero-escape');
   });
 
-  it('drives distinct actor poses across all 4 Living World phases', () => {
+  it('drives distinct non-human robotics choreography across all 4 phases', () => {
     const cold = evaluateHypervisorChoreography('cold-start', 2.0, 2.0);
     const intercept = evaluateHypervisorChoreography('rogue-intercept', 2.5, 10.5);
     const throttle = evaluateHypervisorChoreography('fuel-throttle', 3.5, 20.0);
     const zeroEscape = evaluateHypervisorChoreography('zero-escape', 3.5, 30.0);
 
-    // Phase 1: Strong cyan cold-start launch beams; rogue drone still near T08 boundary
+    // Phase 1: Interceptor Drone patrols along golden central WIT bus rail; trap cage stowed & shutter open
     expect(cold.coldStartBeamIntensity).toBeGreaterThan(0.8);
-    expect(cold.dronePos.x).toBeGreaterThan(1.1);
-    expect(cold.breachBeamOpacity).toBe(0);
+    expect(Math.abs(cold.interceptorPos.x)).toBeLessThan(0.2);
+    expect(cold.trapCageDeploy).toBe(0);
+    expect(cold.tetherBeamOpacity).toBe(0);
+    expect(cold.blastShutterClosure).toBeLessThan(0.15);
+    expect(cold.scannerScanFanOpacity).toBeGreaterThan(0.25);
 
-    // Phase 2: Rogue drone slammed inside Emerald Containment Cube + high containment glow
-    expect(intercept.dronePos.x).toBeLessThan(0.8);
-    expect(intercept.cageOpacity).toBeGreaterThan(cold.cageOpacity);
-    expect(intercept.consoleTetherOpacity).toBeGreaterThan(0.8);
-    expect(intercept.breachBeamOpacity).toBeGreaterThan(0.7);
-    expect(intercept.operatorLeftArmPitch).toBeLessThan(-0.7);
+    // Phase 2: Interceptor Drone snaps Electromagnetic Trap Cage over T08, fires Emerald Tether Beam,
+    // Mechanical PROT_NONE Blast-Shutter slams shut, and WASI Scanner Arm locks onto T08
+    expect(intercept.trapCageDeploy).toBeCloseTo(1.0, 4);
+    expect(intercept.trapCageOpacity).toBeGreaterThan(0.2);
+    expect(intercept.tetherBeamOpacity).toBeGreaterThan(0.8);
+    expect(intercept.consoleLinkOpacity).toBeGreaterThan(0.8);
+    expect(intercept.blastShutterClosure).toBeCloseTo(1.0, 4);
+    expect(intercept.blastShutterAlertMix).toBeGreaterThan(0.8);
+    expect(intercept.anomalyThreatIntensity).toBe(1.0);
+    expect(intercept.scannerTargetPos.z).toBeGreaterThan(4.5);
 
-    // Phase 3: Amber fuel clamp contracts tightly & chokes drone thrusters down
+    // Phase 3: T08 Trap Cage stays locked with emerald tether beam while Amber Fuel Clamp chokes T07
+    // and Scanner Arm locks onto T07
+    expect(throttle.trapCageDeploy).toBe(1.0);
+    expect(throttle.tetherBeamOpacity).toBeGreaterThan(0.75);
     expect(throttle.fuelClampTightness).toBeGreaterThan(0.9);
     expect(throttle.fuelClampGlow).toBeGreaterThan(0.9);
     expect(throttle.consoleFuelLevel).toBeLessThan(0.2);
-    expect(throttle.droneThrusterGlow).toBeLessThan(0.15);
+    expect(throttle.anomalyThreatIntensity).toBeLessThan(0.3);
+    expect(throttle.scannerTargetPos.z).toBeCloseTo(1.85, 2);
 
-    // Phase 4: Zero-Escape Emerald Crown rises to full brilliance & drone threat neutralized
+    // Phase 4: Zero-Escape Emerald Crown rises, trap cage & blast-shutter retract cleanly, threat zeroed
     expect(zeroEscape.zeroEscapeCrownGlow).toBeGreaterThan(0.65);
     expect(zeroEscape.quarantineRingEmeraldMix).toBe(1.0);
-    expect(zeroEscape.droneThreatIntensity).toBeLessThan(0.1);
+    expect(zeroEscape.trapCageDeploy).toBe(0);
+    expect(zeroEscape.blastShutterClosure).toBeLessThan(0.15);
+    expect(zeroEscape.anomalyThreatIntensity).toBe(0);
     expect(zeroEscape.consoleFuelLevel).toBeGreaterThan(0.9);
   });
 
-  it('enforces Wave 18 architectural craft invariants: zero PointLights, back-tilted hair, zero UI emojis', () => {
+  it('enforces Wave 21C non-human robotics invariants: zero cartoon human geometry, zero PointLights, zero UI emojis', () => {
     const actorsSrc = fs.readFileSync(
       path.join(WEB_ROOT, 'src/graphics/livingHypervisorActors.ts'),
+      'utf-8',
+    );
+    const tourSrc = fs.readFileSync(
+      path.join(WEB_ROOT, 'src/engines/wasmGuidedTour.ts'),
       'utf-8',
     );
     const stageSrc = fs.readFileSync(
@@ -127,14 +145,23 @@ describe('Wave 18 Hypervisor Living World Activity Director', () => {
       'utf-8',
     );
 
-    // Zero PointLights anywhere in Living World actor builder
+    // Zero PointLights anywhere in Living World robotics builder
     expect(actorsSrc).not.toMatch(/\bPointLight\b/);
-    // Hair cap tilted backward with thetaLength <= 0.5 * PI
-    expect(actorsSrc).toContain('Math.PI * 0.45');
-    expect(actorsSrc).toContain('hairCrown.rotation.x = -0.58');
+
+    // Zero cartoon human figure meshes or Runtime Systems Engineer labels
+    expect(actorsSrc).not.toMatch(/\b(skinMat|hairMat|hairCrown|scleraMat|smileArc|operatorRoot)\b/);
+    expect(tourSrc).not.toMatch(/engineer-desk|Runtime Systems Engineer|Runtime Engineer|Kỹ Sư Runtime/i);
+
+    // Authentic Wave 21C robotics assemblies present
+    expect(actorsSrc).toContain('autonomous-magnetic-containment-interceptor-drone');
+    expect(actorsSrc).toContain('wasi-capability-gate-scanner-arm');
+    expect(actorsSrc).toContain('t08-electromagnetic-trap-cage');
+    expect(actorsSrc).toContain('t08-prot-none-blast-shutter');
+
     // Zero Unicode emojis or dingbats across Living World files
     const emojiPattern = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
     expect(emojiPattern.test(actorsSrc)).toBe(false);
+    expect(emojiPattern.test(tourSrc)).toBe(false);
     expect(emojiPattern.test(stageSrc)).toBe(false);
     expect(emojiPattern.test(translationsSrc)).toBe(false);
   });

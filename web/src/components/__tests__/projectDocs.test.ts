@@ -31,11 +31,14 @@ describe('AegisWasm Wave 18 Standalone Documentation Dossier & Pure-React Reader
     expect(overviewDoc).toContain('AegisWasm v3.0');
     expect(overviewDoc).toContain('WASI 0.2');
     expect(overviewDoc).toContain('PROT_NONE');
-    expect(overviewDoc).toContain('Security Hypervisor Operator');
-    expect(overviewDoc).toContain('Rogue Payload Intruder Drone');
+    expect(overviewDoc).toContain('Autonomous Magnetic Containment Interceptor Drone');
+    expect(overviewDoc).toContain('WASI Capability-Gate Scanner Arm');
+    expect(overviewDoc).not.toContain('Security Hypervisor Operator');
 
     // 02 User Guide
-    expect(userGuideDoc).toContain('Security Hypervisor Operator');
+    expect(userGuideDoc).toContain('Autonomous Magnetic Containment Interceptor Drone');
+    expect(userGuideDoc).toContain('WASI Capability-Gate Scanner Arm');
+    expect(userGuideDoc).not.toContain('Security Hypervisor Operator');
     expect(userGuideDoc).toContain('Cold Start');
     expect(userGuideDoc).toContain('Rogue Intercept');
     expect(userGuideDoc).toContain('Fuel Throttle');

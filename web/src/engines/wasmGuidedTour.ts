@@ -1,7 +1,7 @@
 import type { HypervisorActivityPhaseId } from '../engine/hypervisorActivityDirector';
 
 export type GuidedTourStopId =
-  | 'engineer-desk'
+  | 'interceptor-console'
   | 'isolation-pods'
   | 'wasi-gate'
   | 'corridor-overview';
@@ -24,46 +24,46 @@ export interface GuidedTourStop {
 
 export const WASM_GUIDED_TOUR_STOPS: readonly GuidedTourStop[] = [
   {
-    id: 'engineer-desk',
+    id: 'interceptor-console',
     index: 0,
-    // Unobstructed 3/4 cinematic hero framing Operator smiling face, illuminated WASI console & containment bay
-    position: [0.85, 2.74, 8.15],
-    target: [-0.45, 1.54, 3.15],
-    transitionSec: 1.05,
+    // Unobstructed 3/4 cinematic hero framing Autonomous Containment Interceptor Drone, WASI Console, Scanner Arm & T08 Trap Cage
+    position: [-0.25, 3.85, 10.95],
+    target: [0.88, 1.85, 4.42],
+    transitionSec: 0.95,
     dwellSec: 5.5,
     linkedPhase: 'rogue-intercept',
-    titleEn: '01 Runtime Systems Engineer & Hypervisor Desk',
-    titleVi: '01 Kỹ Sư Runtime & Bàn Điều Khiển Hypervisor',
-    shortEn: '01 · Runtime Engineer & Desk',
-    shortVi: '01 · Kỹ Sư & Bàn Điều Khiển',
+    titleEn: '01 Containment Interceptor Drone & WASI Console',
+    titleVi: '01 Drone Đánh Chặn Cách Ly & Trạm WASI',
+    shortEn: '01 · Interceptor Drone & Console',
+    shortVi: '01 · Drone Cách Ly & Trạm WASI',
   },
   {
     id: 'isolation-pods',
     index: 1,
-    // Close sweep across right-bank quartz linear-memory isolation chambers (T07/T08) & fuel plasma gyros
+    // Close sweep across right-bank quartz linear-memory isolation chambers (T07/T08), PROT_NONE Blast-Shutter & fuel plasma gyros
     position: [-0.42, 3.12, 8.72],
     target: [2.85, 1.72, 3.38],
     transitionSec: 1.55,
     dwellSec: 5.5,
     linkedPhase: 'fuel-throttle',
-    titleEn: '02 Wasm Linear-Memory Isolation Pods',
-    titleVi: '02 Buồng Cách Ly Bộ Nhớ Tuyến Tính Wasm',
-    shortEn: '02 · Wasm Isolation Pods',
-    shortVi: '02 · Buồng Cách Ly Wasm',
+    titleEn: '02 Wasm Isolation Pods & PROT_NONE Shutter',
+    titleVi: '02 Buồng Cách Ly Wasm & Van Chắn PROT_NONE',
+    shortEn: '02 · Isolation Pods & Shutter',
+    shortVi: '02 · Buồng Wasm & Van Chắn',
   },
   {
     id: 'wasi-gate',
     index: 2,
-    // Low-angle vista down the central copper-fiber WIT capability trench, fuel limiter & core monolith
+    // Low-angle vista down the central copper-fiber WIT capability trench, Scanner Arm rail & core monolith
     position: [-0.08, 2.38, 9.85],
-    target: [0.12, 1.26, -2.75],
+    target: [0.12, 1.38, -2.75],
     transitionSec: 1.65,
     dwellSec: 5.5,
     linkedPhase: 'cold-start',
-    titleEn: '03 WASI Capability Gate & Fuel Limiter',
-    titleVi: '03 Cổng Quyền WASI & Bộ Hạn Mức Nhiên Liệu',
-    shortEn: '03 · WASI Gate & Limiter',
-    shortVi: '03 · Cổng WASI & Bộ Gas',
+    titleEn: '03 WASI Capability Scanner & WIT Bus Rail',
+    titleVi: '03 Tay Quét Quyền WASI & Trục WIT Bus',
+    shortEn: '03 · WASI Scanner & WIT Bus',
+    shortVi: '03 · Tay Quét WASI & Trục WIT',
   },
   {
     id: 'corridor-overview',

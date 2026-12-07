@@ -101,7 +101,7 @@ Toàn bộ tầng đồ họa nằm trong `web/src/graphics/` được thiết k
   - Sinh `>= 24` bản đồ `THREE.DataTexture` xác định hoàn toàn trong bộ nhớ (không tải ảnh ngoài): `brushed-titanium`, `anodized-obsidian`, `fluted-bronze`, `optical-breadboard`, `copper-pcb`, `forged-carbon`, `architectural-concrete`.
   - Mọi geometry, material, texture và render target đều đăng ký vào `DisposableRegistry` và giải phóng trọn vẹn qua `scene.traverse()` khi unmount.
 - **Gom Lệnh Vẽ Bằng `InstancedMesh`:**
-  - Hàng trăm phần tử lặp lại được gom về vài lệnh vẽ duy nhất: lát wafer bộ nhớ (`waferInstancedMesh`), vương miện bảo vệ (`guardCrownInstanced`), vòng rào (`guardRingInstanced`), đèn trạng thái (`statusLedInstanced`), gói tin trục WIT (`busPacketInstancedMesh`), 8 nút góc lồng cách ly (`cornerNodes`), 8 vòng khởi chạy buồng (`podHaloInstanced`), 16 xung ray (`railPulseInstanced`), 8 mũi nhọn vương miện (`spireInstanced`) và 5 thanh giàn mái (`gantryCrownBars`).
+  - Hàng trăm phần tử lặp lại được gom về vài lệnh vẽ duy nhất: lát wafer bộ nhớ (`waferInstancedMesh`), vương miện bảo vệ (`guardCrownInstanced`), vòng rào (`guardRingInstanced`), đèn trạng thái (`statusLedInstanced`), gói tin trục WIT (`busPacketInstancedMesh`), 6 trụ và 12 nút khóa lồng từ `T08` (`cagePylons`, `cageCornerNodes`), 6 hàm van chắn `PROT_NONE` (`blastShutterJaws`, `blastShutterLocks`, `blastShutterPistons`), 6 trụ phát từ và 4 ống đẩy drone (`pylonInst`, `thrusterPodInst`), 8 vòng khởi chạy buồng (`podHaloInstanced`), 16 xung ray (`railPulseInstanced`), 8 mũi nhọn vương miện (`spireInstanced`) và 5 thanh giàn mái (`gantryCrownBars`).
 
 ---
 
