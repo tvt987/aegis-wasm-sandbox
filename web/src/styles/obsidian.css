@@ -299,6 +299,9 @@ body {
 
 .hud-btn {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--ink-secondary);
@@ -327,6 +330,34 @@ body {
   color: #0b1220;
   background: var(--amber);
   border-color: #fde68a;
+}
+
+.hud-btn.tour-active {
+  color: #ecfdf5;
+  background: rgba(16, 185, 129, 0.34);
+  border-color: var(--emerald);
+}
+
+.hud-btn.sound-active {
+  color: #e0f2fe;
+  background: rgba(37, 99, 235, 0.36);
+  border-color: var(--cobalt);
+}
+
+.hud-tour-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: rgba(9, 15, 28, 0.94);
+  border: 1px solid var(--emerald-border);
+  color: var(--emerald);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
 }
 
 .hud-status-cluster {

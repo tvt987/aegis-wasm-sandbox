@@ -1,4 +1,13 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import {
+  Suspense,
+  lazy,
+  startTransition,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   DEFAULT_TENANTS,
   buildDefaultFleetState,
@@ -15,6 +24,8 @@ import {
   toggleAutoCycle,
   type HypervisorActivityPhaseId,
 } from './engine/hypervisorActivityDirector';
+import { WasmAudioFoleyEngine } from './engines/wasmAudioFoley';
+import { WASM_GUIDED_TOUR_STOPS } from './engines/wasmGuidedTour';
 import { resolveStudioShortcut } from './engine/wave9Runtime';
 import type {
   FleetVaultRuntimeState,
@@ -45,6 +56,10 @@ export default function App() {
   const [cameraResetToken, setCameraResetToken] = useState<number>(0);
   const [shortcutsOpen, setShortcutsOpen] = useState<boolean>(false);
   const [docsOpen, setDocsOpen] = useState<boolean>(false);
+  const [tourActive, setTourActive] = useState<boolean>(false);
+  const [tourStopIndex, setTourStopIndex] = useState<number>(0);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(false);
+  const audioFoleyRef = useRef<WasmAudioFoleyEngine | null>(null);
 
   const [activePanel, setActivePanel] = useState<WorkbenchPanelId>('fuel');
   // Rule 5: Defer workbench-deep chunk strictly until after initial hero paint (T=0 <= 3 chunks!)
@@ -64,11 +79,27 @@ export default function App() {
 
   const t = TRANSLATIONS[locale];
 
+  // Opt-in procedural Web Audio hypervisor foley (creates ZERO AudioContext until Sound ON click!)
+  useEffect(() => {
+    const foley = new WasmAudioFoleyEngine();
+    audioFoleyRef.current = foley;
+    return () => {
+      foley.dispose();
+      audioFoleyRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    audioFoleyRef.current?.setExternalPause(docsOpen);
+  }, [docsOpen]);
+
   useEffect(() => {
     let timerId = 0;
     const rafId = requestAnimationFrame(() => {
       timerId = window.setTimeout(() => {
-        setWorkbenchReady(true);
+        startTransition(() => {
+          setWorkbenchReady(true);
+        });
       }, 160);
     });
     return () => {
@@ -88,7 +119,7 @@ export default function App() {
       const action = resolveStudioShortcut(e);
       if (!action) return;
       if (action.type === 'tab') {
-        setActivePanel(PANEL_ORDER[action.index]);
+        startTransition(() => setActivePanel(PANEL_ORDER[action.index]));
       } else if (action.type === 'togglePause') {
         e.preventDefault();
         setOrbitPaused((prev) => !prev);
@@ -108,86 +139,129 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [docsOpen]);
 
-  const baseFleet = useMemo(() => buildDefaultFleetState(scenario), [scenario]);
+  // Wave 19G: Defer non-urgent Wasm simulation/fleet recomputations so slider & button INP stays <16ms
+  const deferredScenario = useDeferredValue(scenario);
+  const deferredTenantId = useDeferredValue(selectedTenantId);
+  const deferredWorkloadProfile = useDeferredValue(workloadProfile);
+  const deferredFuelLimit = useDeferredValue(fuelLimit);
+  const deferredEpochQuantumUs = useDeferredValue(epochQuantumUs);
+  const deferredInitialPages = useDeferredValue(initialPages);
+  const deferredMaxPages = useDeferredValue(maxPages);
+  const deferredGrowDelta = useDeferredValue(growDelta);
+  const deferredProbeOffsetBytes = useDeferredValue(probeOffsetBytes);
+  const deferredRequestedCapabilities = useDeferredValue(requestedCapabilities);
+
+  const baseFleet = useMemo(() => buildDefaultFleetState(deferredScenario), [deferredScenario]);
 
   const handleSelectTenant = (nextTenantId: string) => {
-    setSelectedTenantId(nextTenantId);
-    const preset = DEFAULT_TENANTS.find((item) => item.tenantId === nextTenantId);
-    if (preset) {
-      let profile = preset.workloadProfile;
-      if (scenario === 'normal' && (preset.tenantId === 'tenant-07-rogue-cpu' || preset.tenantId === 'tenant-08-oob-probe')) {
-        profile = preset.tenantId === 'tenant-07-rogue-cpu' ? 'jwt-edge-verify' : 'ab-feature-router';
-      } else if (scenario === 'rogue-loop' && preset.tenantId === 'tenant-08-oob-probe') {
-        profile = 'ab-feature-router';
-      } else if (scenario === 'oob-escape' && preset.tenantId === 'tenant-07-rogue-cpu') {
-        profile = 'jwt-edge-verify';
+    audioFoleyRef.current?.playCapabilityPing();
+    startTransition(() => {
+      setSelectedTenantId(nextTenantId);
+      const preset = DEFAULT_TENANTS.find((item) => item.tenantId === nextTenantId);
+      if (preset) {
+        let profile = preset.workloadProfile;
+        if (scenario === 'normal' && (preset.tenantId === 'tenant-07-rogue-cpu' || preset.tenantId === 'tenant-08-oob-probe')) {
+          profile = preset.tenantId === 'tenant-07-rogue-cpu' ? 'jwt-edge-verify' : 'ab-feature-router';
+        } else if (scenario === 'rogue-loop' && preset.tenantId === 'tenant-08-oob-probe') {
+          profile = 'ab-feature-router';
+        } else if (scenario === 'oob-escape' && preset.tenantId === 'tenant-07-rogue-cpu') {
+          profile = 'jwt-edge-verify';
+        }
+        setWorkloadProfile(profile);
+        setFuelLimit(preset.fuelLimit);
+        setInitialPages(preset.initialPages);
+        setMaxPages(preset.maxPages);
+        setGrowDelta(0);
+        setProbeOffsetBytes(null);
+        setRequestedCapabilities([...preset.defaultCapabilities]);
       }
-      setWorkloadProfile(profile);
-      setFuelLimit(preset.fuelLimit);
-      setInitialPages(preset.initialPages);
-      setMaxPages(preset.maxPages);
-      setGrowDelta(0);
-      setProbeOffsetBytes(null);
-      setRequestedCapabilities([...preset.defaultCapabilities]);
-    }
+    });
   };
 
   const handleSelectScenario = (nextScenario: 'normal' | 'rogue-loop' | 'oob-escape') => {
-    setScenario(nextScenario);
-    const nextTenantId =
-      nextScenario === 'rogue-loop'
-        ? 'tenant-07-rogue-cpu'
-        : nextScenario === 'oob-escape'
-          ? 'tenant-08-oob-probe'
-          : 'tenant-01-auth-jwt';
-    setSelectedTenantId(nextTenantId);
-    const preset = DEFAULT_TENANTS.find((item) => item.tenantId === nextTenantId);
-    if (preset) {
-      const profile =
+    startTransition(() => {
+      setScenario(nextScenario);
+      const nextTenantId =
         nextScenario === 'rogue-loop'
-          ? 'rogue-infinite-loop'
+          ? 'tenant-07-rogue-cpu'
           : nextScenario === 'oob-escape'
-            ? 'oob-buffer-escape'
-            : 'jwt-edge-verify';
-      setWorkloadProfile(profile);
-      setFuelLimit(nextScenario === 'rogue-loop' ? 42_000 : preset.fuelLimit);
-      setInitialPages(preset.initialPages);
-      setMaxPages(preset.maxPages);
-      setGrowDelta(0);
-      setProbeOffsetBytes(null);
-      setRequestedCapabilities([...preset.defaultCapabilities]);
-    }
+            ? 'tenant-08-oob-probe'
+            : 'tenant-01-auth-jwt';
+      setSelectedTenantId(nextTenantId);
+      const preset = DEFAULT_TENANTS.find((item) => item.tenantId === nextTenantId);
+      if (preset) {
+        const profile =
+          nextScenario === 'rogue-loop'
+            ? 'rogue-infinite-loop'
+            : nextScenario === 'oob-escape'
+              ? 'oob-buffer-escape'
+              : 'jwt-edge-verify';
+        setWorkloadProfile(profile);
+        setFuelLimit(nextScenario === 'rogue-loop' ? 42_000 : preset.fuelLimit);
+        setInitialPages(preset.initialPages);
+        setMaxPages(preset.maxPages);
+        setGrowDelta(0);
+        setProbeOffsetBytes(null);
+        setRequestedCapabilities([...preset.defaultCapabilities]);
+      }
+    });
   };
 
   const handleSelectLivingPhase = (nextPhase: HypervisorActivityPhaseId) => {
-    setDirectorState((prev) => selectActivityPhase(prev, nextPhase));
-    const phaseSpec = HYPERVISOR_ACTIVITY_PHASES[nextPhase];
-    handleSelectScenario(phaseSpec.linkedScenario);
+    audioFoleyRef.current?.triggerPhaseCue(nextPhase);
+    startTransition(() => {
+      setDirectorState((prev) => selectActivityPhase(prev, nextPhase));
+      const phaseSpec = HYPERVISOR_ACTIVITY_PHASES[nextPhase];
+      handleSelectScenario(phaseSpec.linkedScenario);
+    });
   };
 
   const handleToggleLivingAutoCycle = () => {
     setDirectorState((prev) => toggleAutoCycle(prev));
   };
 
+  const handleTourStateChange = (active: boolean, stopIndex: number) => {
+    setTourActive(active);
+    setTourStopIndex(stopIndex);
+    if (active) {
+      const stop = WASM_GUIDED_TOUR_STOPS[stopIndex] ?? WASM_GUIDED_TOUR_STOPS[0];
+      audioFoleyRef.current?.triggerPhaseCue(stop.linkedPhase);
+      startTransition(() => {
+        setDirectorState((prev) => selectActivityPhase(prev, stop.linkedPhase));
+        handleSelectScenario(HYPERVISOR_ACTIVITY_PHASES[stop.linkedPhase].linkedScenario);
+      });
+    }
+  };
+
+  const handleToggleSound = () => {
+    const foley = audioFoleyRef.current;
+    if (!foley) return;
+    const nextEnabled = foley.toggle();
+    setSoundEnabled(nextEnabled);
+  };
+
   // Auto-cycle Living World phases on a lightweight interval (zero rAF setState!)
   useEffect(() => {
-    if (!directorState.autoCycle || orbitPaused) return;
+    if (!directorState.autoCycle || orbitPaused || tourActive) return;
     const durationMs = Math.round(
       HYPERVISOR_ACTIVITY_PHASES[directorState.activePhase].durationSec * 1000,
     );
     const timerId = window.setTimeout(() => {
       const nextPhase = getNextActivityPhase(directorState.activePhase);
-      setDirectorState((prev) => ({
-        ...prev,
-        activePhase: nextPhase,
-        phaseElapsedSec: 0,
-        transitionCount: prev.transitionCount + 1,
-      }));
-      handleSelectScenario(HYPERVISOR_ACTIVITY_PHASES[nextPhase].linkedScenario);
+      audioFoleyRef.current?.triggerPhaseCue(nextPhase);
+      startTransition(() => {
+        setDirectorState((prev) => ({
+          ...prev,
+          activePhase: nextPhase,
+          phaseElapsedSec: 0,
+          transitionCount: prev.transitionCount + 1,
+        }));
+        handleSelectScenario(HYPERVISOR_ACTIVITY_PHASES[nextPhase].linkedScenario);
+      });
     }, durationMs);
     return () => window.clearTimeout(timerId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [directorState.autoCycle, directorState.activePhase, orbitPaused]);
+  }, [directorState.autoCycle, directorState.activePhase, orbitPaused, tourActive]);
 
   const handleToggleCutaway = () => {
     setCutawayEnabled((prev) => {
@@ -200,48 +274,48 @@ export default function App() {
   const execution = useMemo(
     () =>
       executeSandbox({
-        tenantId: selectedTenantId,
-        workloadProfile,
-        fuelLimit,
-        epochQuantumUs,
-        initialPages,
-        maxPages,
-        requestedGrowPages: growDelta,
-        probeOffsetBytes,
-        grantedCapabilities: requestedCapabilities,
+        tenantId: deferredTenantId,
+        workloadProfile: deferredWorkloadProfile,
+        fuelLimit: deferredFuelLimit,
+        epochQuantumUs: deferredEpochQuantumUs,
+        initialPages: deferredInitialPages,
+        maxPages: deferredMaxPages,
+        requestedGrowPages: deferredGrowDelta,
+        probeOffsetBytes: deferredProbeOffsetBytes,
+        grantedCapabilities: deferredRequestedCapabilities,
       }),
     [
-      selectedTenantId,
-      workloadProfile,
-      fuelLimit,
-      epochQuantumUs,
-      initialPages,
-      maxPages,
-      growDelta,
-      probeOffsetBytes,
-      requestedCapabilities,
+      deferredTenantId,
+      deferredWorkloadProfile,
+      deferredFuelLimit,
+      deferredEpochQuantumUs,
+      deferredInitialPages,
+      deferredMaxPages,
+      deferredGrowDelta,
+      deferredProbeOffsetBytes,
+      deferredRequestedCapabilities,
     ],
   );
 
   const policy = useMemo(
-    () => evaluateCapabilities(selectedTenantId, requestedCapabilities),
-    [selectedTenantId, requestedCapabilities],
+    () => evaluateCapabilities(deferredTenantId, deferredRequestedCapabilities),
+    [deferredTenantId, deferredRequestedCapabilities],
   );
 
   const bitmap = useMemo(
-    () => computeCapabilityBitmap(requestedCapabilities),
-    [requestedCapabilities],
+    () => computeCapabilityBitmap(deferredRequestedCapabilities),
+    [deferredRequestedCapabilities],
   );
 
   // Merge live user mutations of selected chamber right into the 3D fleet!
   const liveFleet: FleetVaultRuntimeState[] = useMemo(
     () =>
       baseFleet.map((item) =>
-        item.descriptor.tenantId === selectedTenantId
+        item.descriptor.tenantId === deferredTenantId
           ? { descriptor: item.descriptor, execution, policy }
           : item,
       ),
-    [baseFleet, selectedTenantId, execution, policy],
+    [baseFleet, deferredTenantId, execution, policy],
   );
 
   const baselineBench = useMemo(() => runColdStartBenchmark(64, 256, true), []);
@@ -258,36 +332,48 @@ export default function App() {
   const rightBank = liveFleet.slice(4, 8);
 
   const handleQuickGrow = () => {
-    setGrowDelta((prev) => {
-      const next = prev + 2;
-      return initialPages + next <= maxPages ? next : prev;
+    audioFoleyRef.current?.playColdStartSpawnBurst();
+    startTransition(() => {
+      setGrowDelta((prev) => {
+        const next = prev + 2;
+        return initialPages + next <= maxPages ? next : prev;
+      });
     });
   };
 
   const handleQuickRogue = () => {
-    setWorkloadProfile('rogue-infinite-loop');
-    setFuelLimit(38_000);
-    setProbeOffsetBytes(null);
+    audioFoleyRef.current?.playFuelExhaustionHaltChime();
+    startTransition(() => {
+      setWorkloadProfile('rogue-infinite-loop');
+      setFuelLimit(38_000);
+      setProbeOffsetBytes(null);
+    });
   };
 
   const handleQuickOob = () => {
-    setWorkloadProfile('oob-buffer-escape');
-    setProbeOffsetBytes(execution.memoryReport.allocatedBytes + 4_096);
+    audioFoleyRef.current?.playGuardTrapChime();
+    startTransition(() => {
+      setWorkloadProfile('oob-buffer-escape');
+      setProbeOffsetBytes(execution.memoryReport.allocatedBytes + 4_096);
+    });
   };
 
   const handleQuickReset = () => {
+    audioFoleyRef.current?.playColdStartSpawnBurst();
     const preset = selectedDescriptor;
-    setWorkloadProfile('jwt-edge-verify');
-    setFuelLimit(preset.fuelLimit);
-    setInitialPages(preset.initialPages);
-    setMaxPages(preset.maxPages);
-    setGrowDelta(0);
-    setProbeOffsetBytes(null);
-    setRequestedCapabilities([
-      'wasi:clocks/monotonic-clock@0.2.0',
-      'wasi:clocks/wall-clock@0.2.0',
-      'wasi:logging/logging@0.2.0',
-    ]);
+    startTransition(() => {
+      setWorkloadProfile('jwt-edge-verify');
+      setFuelLimit(preset.fuelLimit);
+      setInitialPages(preset.initialPages);
+      setMaxPages(preset.maxPages);
+      setGrowDelta(0);
+      setProbeOffsetBytes(null);
+      setRequestedCapabilities([
+        'wasi:clocks/monotonic-clock@0.2.0',
+        'wasi:clocks/wall-clock@0.2.0',
+        'wasi:logging/logging@0.2.0',
+      ]);
+    });
   };
 
   const handleJumpWorkbench = (panel: WorkbenchPanelId) => {
@@ -410,8 +496,12 @@ export default function App() {
               fleet={liveFleet}
               selectedTenantId={selectedTenantId}
               scenario={scenario}
+              locale={locale}
               livingPhase={directorState.activePhase}
               livingAutoCycle={directorState.autoCycle}
+              tourActive={tourActive}
+              tourStopIndex={tourStopIndex}
+              soundEnabled={soundEnabled}
               cameraPreset={cameraPreset}
               atmosphere={atmosphere}
               cutawayEnabled={cutawayEnabled}
@@ -421,6 +511,8 @@ export default function App() {
               onSelectScenario={handleSelectScenario}
               onSelectLivingPhase={handleSelectLivingPhase}
               onToggleLivingAutoCycle={handleToggleLivingAutoCycle}
+              onTourStateChange={handleTourStateChange}
+              onToggleSound={handleToggleSound}
               onCameraPresetChange={setCameraPreset}
               onAtmosphereChange={setAtmosphere}
               onToggleCutaway={handleToggleCutaway}

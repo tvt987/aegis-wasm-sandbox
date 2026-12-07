@@ -2,12 +2,14 @@ import { useEffect, useRef } from 'react';
 import type {
   FleetVaultRuntimeState,
   LightingAtmosphere,
+  Locale,
 } from '../engine/types';
 import {
   HYPERVISOR_ACTIVITY_PHASES,
   HYPERVISOR_ACTIVITY_PHASE_ORDER,
   type HypervisorActivityPhaseId,
 } from '../engine/hypervisorActivityDirector';
+import { WASM_GUIDED_TOUR_STOPS } from '../engines/wasmGuidedTour';
 import {
   HypervisorCorridorController,
   type ChamberCalloutPayload,
@@ -19,8 +21,12 @@ export interface HypervisorStageProps {
   fleet: readonly FleetVaultRuntimeState[];
   selectedTenantId: string;
   scenario: 'normal' | 'rogue-loop' | 'oob-escape';
+  locale: Locale;
   livingPhase: HypervisorActivityPhaseId;
   livingAutoCycle: boolean;
+  tourActive: boolean;
+  tourStopIndex: number;
+  soundEnabled: boolean;
   cameraPreset: PrimaryCameraPreset;
   atmosphere: LightingAtmosphere;
   cutawayEnabled: boolean;
@@ -30,6 +36,8 @@ export interface HypervisorStageProps {
   onSelectScenario: (scenario: 'normal' | 'rogue-loop' | 'oob-escape') => void;
   onSelectLivingPhase: (phase: HypervisorActivityPhaseId) => void;
   onToggleLivingAutoCycle: () => void;
+  onTourStateChange: (active: boolean, stopIndex: number) => void;
+  onToggleSound: () => void;
   onCameraPresetChange: (preset: PrimaryCameraPreset) => void;
   onAtmosphereChange: (mode: LightingAtmosphere) => void;
   onToggleCutaway: () => void;
@@ -54,8 +62,12 @@ export default function HypervisorStage({
   fleet,
   selectedTenantId,
   scenario,
+  locale,
   livingPhase,
   livingAutoCycle,
+  tourActive,
+  tourStopIndex,
+  soundEnabled,
   cameraPreset,
   atmosphere,
   cutawayEnabled,
@@ -65,6 +77,8 @@ export default function HypervisorStage({
   onSelectScenario,
   onSelectLivingPhase,
   onToggleLivingAutoCycle,
+  onTourStateChange,
+  onToggleSound,
   onCameraPresetChange,
   onAtmosphereChange,
   onToggleCutaway,
@@ -83,6 +97,8 @@ export default function HypervisorStage({
 
   const onSelectTenantRef = useRef(onSelectTenant);
   onSelectTenantRef.current = onSelectTenant;
+  const onTourStateChangeRef = useRef(onTourStateChange);
+  onTourStateChangeRef.current = onTourStateChange;
 
   // Mount ONE persistent Three.js stage lifecycle
   useEffect(() => {
@@ -128,6 +144,7 @@ export default function HypervisorStage({
       onSelectTenant: (tid) => onSelectTenantRef.current(tid),
       onHudTick: handleHudTick,
       onCalloutFrame: handleCalloutFrame,
+      onTourStateChange: (active, stopIdx) => onTourStateChangeRef.current(active, stopIdx),
     });
     controllerRef.current = ctrl;
 
@@ -172,12 +189,15 @@ export default function HypervisorStage({
   const activeModeStatus = `${t.stage.lightingLabels[atmosphere].toUpperCase()} · ${t.stage.cameraLabels[cameraPreset].toUpperCase()}${cutawayEnabled ? ' · CUTAWAY' : ''}`;
   const activePhaseSpec = HYPERVISOR_ACTIVITY_PHASES[livingPhase];
   const activeLivingReadout = t.stage.livingOps.readouts[livingPhase];
+  const activeTourStop = WASM_GUIDED_TOUR_STOPS[tourStopIndex] ?? WASM_GUIDED_TOUR_STOPS[0];
+  const activeTourLabel = locale === 'vi' ? activeTourStop.titleVi : activeTourStop.titleEn;
+  const activeTourShort = locale === 'vi' ? activeTourStop.shortVi : activeTourStop.shortEn;
 
   return (
     <section className="stage-shell" aria-label="3D WASI Hypervisor Isolation Corridor">
       <div ref={hostRef} className="stage-canvas-host" />
 
-      {/* Top HUD Bar: Camera Presets, Lighting Atmospheres, Cutaway, Zoom, Live FPS */}
+      {/* Top HUD Bar: Camera Presets, Lighting Atmospheres, Cutaway, Tour, Foley Audio, Live FPS */}
       <div className="stage-hud-top">
         <div className="hud-toolbar-stack">
           <div className="hud-group" role="group" aria-label="Camera views">
@@ -185,8 +205,11 @@ export default function HypervisorStage({
               <button
                 key={preset}
                 type="button"
-                className={`hud-btn ${cameraPreset === preset ? 'active' : ''}`}
-                onClick={() => onCameraPresetChange(preset)}
+                className={`hud-btn ${!tourActive && cameraPreset === preset ? 'active' : ''}`}
+                onClick={() => {
+                  controllerRef.current?.applyCameraPreset(preset, false);
+                  onCameraPresetChange(preset);
+                }}
               >
                 {t.stage.cameraLabels[preset]}
               </button>
@@ -248,13 +271,84 @@ export default function HypervisorStage({
               {orbitPaused ? t.stage.orbitResume : t.stage.orbitPause}
             </button>
           </div>
+
+          <div className="hud-group" role="group" aria-label={t.stage.tourAriaLabel}>
+            <button
+              type="button"
+              data-testid="guided-tour-btn"
+              className={`hud-btn ${tourActive ? 'tour-active' : ''}`}
+              aria-pressed={tourActive}
+              onClick={() => controllerRef.current?.toggleTour()}
+            >
+              <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M2.2 4.4h7.6v7.2H2.2V4.4Zm7.6 2.4 3.8-2.1v6.6l-3.8-2.1"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>
+                {tourActive
+                  ? `${t.stage.tourActivePrefix} ${tourStopIndex + 1}/${WASM_GUIDED_TOUR_STOPS.length}`
+                  : t.stage.tourIdle}
+              </span>
+            </button>
+            <button
+              type="button"
+              data-testid="sound-foley-btn"
+              className={`hud-btn ${soundEnabled ? 'sound-active' : ''}`}
+              aria-pressed={soundEnabled}
+              aria-label={t.stage.soundAriaLabel}
+              onClick={onToggleSound}
+            >
+              <svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M2.2 6h2.8l3.5-3v10L5 10H2.2V6Z"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                />
+                {soundEnabled ? (
+                  <path
+                    d="M11 5.3a3.8 3.8 0 0 1 0 5.4M12.9 3.6a6.2 6.2 0 0 1 0 8.8"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                ) : (
+                  <path
+                    d="M10.8 6l3.4 4M14.2 6l-3.4 4"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                )}
+              </svg>
+              <span>{soundEnabled ? t.stage.soundOn : t.stage.soundOff}</span>
+            </button>
+          </div>
         </div>
 
         <div className="hud-status-cluster">
           <div ref={fpsRef} className="hud-fps-pill">
             60 FPS · 1.4ms | SW
           </div>
-          <div className="hud-mode-pill">{activeModeStatus}</div>
+          {tourActive ? (
+            <div
+              className="hud-tour-pill"
+              data-testid="guided-tour-banner"
+              title={activeTourLabel}
+              aria-label={activeTourLabel}
+            >
+              <span className="living-ops-dot" aria-hidden="true" />
+              <span>
+                {t.stage.tourBannerPrefix} · {activeTourShort}
+              </span>
+            </div>
+          ) : (
+            <div className="hud-mode-pill">{activeModeStatus}</div>
+          )}
           <div className={`hud-living-pill tone-${activePhaseSpec.tone}`}>
             <span className="living-ops-dot" aria-hidden="true" />
             <span>{activeLivingReadout}</span>

@@ -34,6 +34,15 @@ import {
 import { projectWorldToViewport } from './spatialToolsOverlay';
 import type { HypervisorActivityPhaseId } from '../engine/hypervisorActivityDirector';
 import {
+  advanceGuidedTourState,
+  cancelGuidedTour,
+  createIdleGuidedTourState,
+  evaluateGuidedTourPose,
+  startGuidedTour,
+  type GuidedTourState,
+  type GuidedTourStopId,
+} from '../engines/wasmGuidedTour';
+import {
   createLivingHypervisorActors,
   type LivingHypervisorActorsRig,
 } from './livingHypervisorActors';
@@ -60,6 +69,7 @@ export interface HypervisorCorridorOptions {
   readonly onSelectTenant: (tenantId: string) => void;
   readonly onHudTick: (fps: number, cpuMs: number, tier: RenderTier) => void;
   readonly onCalloutFrame: (payload: ChamberCalloutPayload) => void;
+  readonly onTourStateChange?: (active: boolean, stopIndex: number) => void;
 }
 
 interface ChamberRig {
@@ -251,6 +261,7 @@ export class HypervisorCorridorController {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly onSelectTenant: (tenantId: string) => void;
   private readonly onCalloutFrame: (payload: ChamberCalloutPayload) => void;
+  private readonly onTourStateChange?: (active: boolean, stopIndex: number) => void;
 
   private readonly pmremRigs: Record<LightingAtmosphere, StudioPmremRig>;
   private readonly atmosphereMat: THREE.ShaderMaterial;
@@ -313,12 +324,38 @@ export class HypervisorCorridorController {
   private readonly scratchNdc = new THREE.Vector2();
   private readonly scratchRaycaster = new THREE.Raycaster();
   private readonly scratchProj = new THREE.Vector3();
+  private tourState: GuidedTourState = createIdleGuidedTourState();
+  private tourLastWallMs = 0;
+  private readonly scratchTourPose: {
+    posX: number;
+    posY: number;
+    posZ: number;
+    targetX: number;
+    targetY: number;
+    targetZ: number;
+    stopIndex: number;
+    stopId: GuidedTourStopId;
+    glideProgress: number;
+    isDwelling: boolean;
+  } = {
+    posX: 0,
+    posY: 0,
+    posZ: 0,
+    targetX: 0,
+    targetY: 0,
+    targetZ: 0,
+    stopIndex: 0,
+    stopId: 'engineer-desk',
+    glideProgress: 0,
+    isDwelling: false,
+  };
 
   private isDisposed = false;
 
   public constructor(options: HypervisorCorridorOptions) {
     this.onSelectTenant = options.onSelectTenant;
     this.onCalloutFrame = options.onCalloutFrame;
+    this.onTourStateChange = options.onTourStateChange;
     this.activePreset = options.initialPreset;
     this.activeAtmosphere = options.initialAtmosphere;
     this.cutawayEnabled = options.initialCutaway;
@@ -342,6 +379,7 @@ export class HypervisorCorridorController {
       scene: this.scene,
       camera: this.camera,
       hasRaycast: true,
+      enableDiscreteBloom: true,
       swiftshaderMinFrameIntervalMs: 145,
       swiftshaderMaxDpr: 1.0,
       onResize: (w, h) => {
@@ -352,7 +390,6 @@ export class HypervisorCorridorController {
     });
 
     const reg = this.runtime.registry;
-    const isHighGpu = this.runtime.renderTier === 'high-gpu';
 
     this.pmremRigs = {
       obsidian: reg.track(new ObsidianLabPMREM(this.runtime.renderer)),
@@ -367,7 +404,7 @@ export class HypervisorCorridorController {
     this.keyLight = new THREE.DirectionalLight('#e6f2ff', 2.4);
     this.keyLight.position.set(-8.5, 13.5, 9.0);
     this.keyLight.castShadow = true;
-    const shadowSize = isHighGpu ? 2048 : 512;
+    const shadowSize = Math.min(1024, this.runtime.tierProfile.shadowMapSize);
     this.keyLight.shadow.mapSize.set(shadowSize, shadowSize);
     this.keyLight.shadow.camera.near = 2.0;
     this.keyLight.shadow.camera.far = 34.0;
@@ -1064,7 +1101,7 @@ export class HypervisorCorridorController {
     const colorAttr = this.busLines.geometry.getAttribute('color') as THREE.BufferAttribute;
     colorAttr.needsUpdate = true;
 
-    if (this.activePreset === 'macro' || this.activePreset === 'tenant') {
+    if ((this.activePreset === 'macro' || this.activePreset === 'tenant') && !this.tourState.active) {
       this.applyCameraPreset('macro', false);
     }
 
@@ -1118,6 +1155,9 @@ export class HypervisorCorridorController {
 
   public setOrbitPaused(paused: boolean): void {
     this.orbitPaused = paused;
+    if (!paused) {
+      this.tourLastWallMs = performance.now();
+    }
   }
 
   public setActivityPhase(phase: HypervisorActivityPhaseId): void {
@@ -1129,7 +1169,61 @@ export class HypervisorCorridorController {
     }
   }
 
+  public get isTourActive(): boolean {
+    return this.tourState.active;
+  }
+
+  public startTour(startStopIndex = 0): void {
+    if (this.isDisposed) return;
+    this.orbitYawOffset = 0;
+    this.orbitPitchOffset = 0;
+    this.zoomScale = 1.0;
+    this.targetZoomScale = 1.0;
+    this.tourLastWallMs = performance.now();
+    this.tourState = startGuidedTour(
+      [this.camera.position.x, this.camera.position.y, this.camera.position.z],
+      [this.lookCurrent.x, this.lookCurrent.y, this.lookCurrent.z],
+      startStopIndex,
+    );
+    this.onTourStateChange?.(true, this.tourState.stopIndex);
+  }
+
+  public stopTour(): void {
+    this.cancelTourSilently(true);
+  }
+
+  public toggleTour(): void {
+    if (this.tourState.active) {
+      this.stopTour();
+    } else {
+      this.startTour(0);
+    }
+  }
+
+  public jumpToTourStop(stopIndex: number): void {
+    this.startTour(stopIndex);
+  }
+
+  private cancelTourSilently(notify: boolean): void {
+    if (!this.tourState.active) return;
+    const prevStopIndex = this.tourState.stopIndex;
+    this.camCurrentPos.copy(this.camera.position);
+    this.camTargetPos.copy(this.camera.position);
+    this.lookTarget.copy(this.lookCurrent);
+    this.orbitYawOffset = 0;
+    this.orbitPitchOffset = 0;
+    this.zoomScale = 1.0;
+    this.targetZoomScale = 1.0;
+    this.tourState = cancelGuidedTour(this.tourState);
+    if (notify) {
+      this.onTourStateChange?.(false, prevStopIndex);
+    }
+  }
+
   public applyCameraPreset(preset: CameraPreset, snapImmediate = false): void {
+    if (this.tourState.active) {
+      this.cancelTourSilently(true);
+    }
     this.activePreset = preset;
     this.orbitYawOffset = 0;
     this.orbitPitchOffset = 0;
@@ -1161,6 +1255,9 @@ export class HypervisorCorridorController {
   }
 
   public zoomBy(deltaFactor: number): void {
+    if (this.tourState.active) {
+      this.cancelTourSilently(true);
+    }
     this.targetZoomScale = Math.max(0.55, Math.min(1.65, this.targetZoomScale * deltaFactor));
   }
 
@@ -1251,32 +1348,56 @@ export class HypervisorCorridorController {
       this.busPacketInstancedMesh.instanceColor.needsUpdate = true;
     }
 
-    dampVector3(this.camCurrentPos, this.camTargetPos, 6.2, dt);
-    dampVector3(this.lookCurrent, this.lookTarget, 6.8, dt);
-    this.zoomScale = dampValue(this.zoomScale, this.targetZoomScale, 7.5, dt);
+    if (this.tourState.active) {
+      if (!this.orbitPaused) {
+        const isSw = this.runtime.renderTier === 'balanced-swiftshader';
+        const capSec = isSw ? 1.5 : 0.05;
+        const nowWallMs = performance.now();
+        const rawWallDt =
+          this.tourLastWallMs > 0 ? (nowWallMs - this.tourLastWallMs) * 0.001 : dt;
+        this.tourLastWallMs = nowWallMs;
+        const tourStepDt = Math.min(capSec, Math.max(0, isSw ? rawWallDt : dt));
+        const step = advanceGuidedTourState(this.tourState, tourStepDt, capSec);
+        this.tourState = step.state;
+        if (step.stopChanged) {
+          this.onTourStateChange?.(true, step.state.stopIndex);
+        }
+      }
+      const pose = evaluateGuidedTourPose(this.tourState, this.scratchTourPose);
+      this.camCurrentPos.set(pose.posX, pose.posY, pose.posZ);
+      this.camTargetPos.copy(this.camCurrentPos);
+      this.lookCurrent.set(pose.targetX, pose.targetY, pose.targetZ);
+      this.lookTarget.copy(this.lookCurrent);
+      this.camera.position.copy(this.camCurrentPos);
+      this.camera.lookAt(this.lookCurrent);
+    } else {
+      dampVector3(this.camCurrentPos, this.camTargetPos, 6.2, dt);
+      dampVector3(this.lookCurrent, this.lookTarget, 6.8, dt);
+      this.zoomScale = dampValue(this.zoomScale, this.targetZoomScale, 7.5, dt);
 
-    const idleYaw =
-      !this.orbitPaused && this.activePreset === 'corridor'
-        ? Math.sin(elapsedSec * 0.22) * 0.035
-        : 0;
-    const totalYaw = this.orbitYawOffset + idleYaw;
+      const idleYaw =
+        !this.orbitPaused && this.activePreset === 'corridor'
+          ? Math.sin(elapsedSec * 0.22) * 0.035
+          : 0;
+      const totalYaw = this.orbitYawOffset + idleYaw;
 
-    this.scratchCamOffset.copy(this.camCurrentPos).sub(this.lookCurrent);
-    this.scratchCamOffset.multiplyScalar(this.zoomScale);
+      this.scratchCamOffset.copy(this.camCurrentPos).sub(this.lookCurrent);
+      this.scratchCamOffset.multiplyScalar(this.zoomScale);
 
-    const cosY = Math.cos(totalYaw);
-    const sinY = Math.sin(totalYaw);
-    const rx = this.scratchCamOffset.x * cosY - this.scratchCamOffset.z * sinY;
-    const rz = this.scratchCamOffset.x * sinY + this.scratchCamOffset.z * cosY;
-    const ry = Math.max(1.15, this.scratchCamOffset.y + this.orbitPitchOffset * 5.2);
+      const cosY = Math.cos(totalYaw);
+      const sinY = Math.sin(totalYaw);
+      const rx = this.scratchCamOffset.x * cosY - this.scratchCamOffset.z * sinY;
+      const rz = this.scratchCamOffset.x * sinY + this.scratchCamOffset.z * cosY;
+      const ry = Math.max(1.15, this.scratchCamOffset.y + this.orbitPitchOffset * 5.2);
 
-    this.scratchFinalCamPos.set(
-      this.lookCurrent.x + rx,
-      this.lookCurrent.y + ry,
-      this.lookCurrent.z + rz,
-    );
-    this.camera.position.copy(this.scratchFinalCamPos);
-    this.camera.lookAt(this.lookCurrent);
+      this.scratchFinalCamPos.set(
+        this.lookCurrent.x + rx,
+        this.lookCurrent.y + ry,
+        this.lookCurrent.z + rz,
+      );
+      this.camera.position.copy(this.scratchFinalCamPos);
+      this.camera.lookAt(this.lookCurrent);
+    }
 
     // Project single active callout pin safely inside viewport bounds (never clips right edge!)
     const activeCalloutId = this.hoveredTenantId ?? this.selectedTenantId;
@@ -1327,6 +1448,10 @@ export class HypervisorCorridorController {
       this.lastPtrX = e.clientX;
       this.lastPtrY = e.clientY;
       this.dragMovedPx += Math.hypot(dx, dy);
+
+      if (this.tourState.active && this.dragMovedPx > 4) {
+        this.cancelTourSilently(true);
+      }
 
       this.orbitYawOffset = Math.max(-1.25, Math.min(1.25, this.orbitYawOffset - dx * 0.0055));
       this.orbitPitchOffset = Math.max(-0.42, Math.min(0.68, this.orbitPitchOffset + dy * 0.0035));
@@ -1379,6 +1504,9 @@ export class HypervisorCorridorController {
 
   // Rule 12: NEVER call e.preventDefault() on bare mouse wheel; zoom ONLY on Ctrl/Meta/Alt + Wheel
   private readonly handleWheel = (e: WheelEvent): void => {
+    if (this.tourState.active) {
+      this.cancelTourSilently(true);
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) {
       e.preventDefault();
       const factor = e.deltaY > 0 ? 1.08 : 0.92;

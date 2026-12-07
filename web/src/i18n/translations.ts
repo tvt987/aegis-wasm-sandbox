@@ -23,6 +23,13 @@ export interface Translations {
     zoomOut: string;
     zoomReset: string;
     zoomHint: string;
+    tourIdle: string;
+    tourActivePrefix: string;
+    tourAriaLabel: string;
+    tourBannerPrefix: string;
+    soundOn: string;
+    soundOff: string;
+    soundAriaLabel: string;
     scenarioHealthy: string;
     scenarioRogue: string;
     scenarioOob: string;
@@ -214,6 +221,13 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       zoomOut: '-',
       zoomReset: 'Reset',
       zoomHint: 'Ctrl+Scroll Zoom',
+      tourIdle: 'Tour',
+      tourActivePrefix: 'Tour',
+      tourAriaLabel: 'Guided 3D tour and procedural foley audio',
+      tourBannerPrefix: 'TOUR',
+      soundOn: 'Sound: ON',
+      soundOff: 'Sound: OFF',
+      soundAriaLabel: 'Toggle procedural Wasm hypervisor audio foley',
       scenarioHealthy: 'Healthy Fleet',
       scenarioRogue: 'Rogue Spin-Loop',
       scenarioOob: 'OOB Escape Probe',
@@ -424,6 +438,13 @@ export const TRANSLATIONS: Record<Locale, Translations> = {
       zoomOut: '-',
       zoomReset: 'Đặt Lại',
       zoomHint: 'Ctrl+Cuộn Phóng',
+      tourIdle: 'Tour 3D',
+      tourActivePrefix: 'Tour',
+      tourAriaLabel: 'Tham quan 3D có hướng dẫn và âm thanh mô phỏng',
+      tourBannerPrefix: 'TOUR',
+      soundOn: 'Âm Thanh: BẬT',
+      soundOff: 'Âm Thanh: TẮT',
+      soundAriaLabel: 'Bật hoặc tắt âm thanh mô phỏng hypervisor Wasm',
       scenarioHealthy: 'Đội Ổn Định',
       scenarioRogue: 'Vòng Lặp Vô Hạn',
       scenarioOob: 'Thử Vượt Biên OOB',

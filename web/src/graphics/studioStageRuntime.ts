@@ -84,7 +84,7 @@ export function detectRenderTier(
     rendererString,
     vendorString,
     maxDpr: 2,
-    shadowMapSize: 2048,
+    shadowMapSize: 1024,
     minFrameIntervalMs: 0,
     shadowAutoUpdate: true,
   };
@@ -248,10 +248,18 @@ export interface StudioStageRuntimeOptions {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly hasRaycast?: boolean;
+  readonly enableDiscreteBloom?: boolean;
   readonly swiftshaderMinFrameIntervalMs?: number;
   readonly swiftshaderMaxDpr?: number;
   readonly onResize?: (width: number, height: number, dpr: number) => void;
   readonly onHudTick?: (fpsClamped: number, cpuRenderMs: number, tier: RenderTier) => void;
+}
+
+interface LazyPostProcessorHandle {
+  render(): void;
+  setSize(width: number, height: number): void;
+  setPixelRatio(dpr: number): void;
+  dispose(): void;
 }
 
 export type StageFrameCallback = (
@@ -297,12 +305,17 @@ export class StudioStageRuntime {
   private isDisposed = false;
   private resizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
-  // Wave 15 v2: Real-GPU Adaptive Smoothness
+  // Wave 15 v2 + Wave 19G: Real-GPU Adaptive Smoothness & Lazy Discrete-Only Bloom
   private hwDprScale = 1.0;
   private isModalPaused = false;
   private resizeRafId: number | null = null;
   private scrollingUntilMs = 0;
   private hwSlowStreak = 0;
+  private postProcessor: LazyPostProcessorHandle | null = null;
+  private postProcessorDisabled = false;
+  private lastViewportW = 1024;
+  private lastViewportH = 620;
+  private lastEffectiveDpr = 1.0;
 
   public constructor(options: StudioStageRuntimeOptions) {
     this.container = options.container;
@@ -333,7 +346,7 @@ export class StudioStageRuntime {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.shadowMap.type =
-      this.activeTier === 'high-gpu' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+      this.activeTier === 'high-gpu' ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
     // Rule 10: disable per-frame shadow re-rasterization on SwiftShader
     this.renderer.shadowMap.autoUpdate = this.activeTier === 'high-gpu';
     this.renderer.shadowMap.needsUpdate = true;
@@ -346,6 +359,15 @@ export class StudioStageRuntime {
 
     this.resize();
     this.attachLifecycleObservers();
+
+    // Wave 19G: Optional lazy postprocessing strictly on discrete high-gpu (bypassed on SwiftShader & integrated GPUs)
+    if (
+      options.enableDiscreteBloom &&
+      this.activeTier === 'high-gpu' &&
+      !this.isIntegratedHardwareGpu()
+    ) {
+      void this.initLazyDiscreteBloom();
+    }
   }
 
   public get renderTier(): RenderTier {
@@ -372,9 +394,16 @@ export class StudioStageRuntime {
       this.activeTier === 'high-gpu'
         ? Math.max(0.85, Math.min(dpr, this.isIntegratedHardwareGpu() ? 1.25 : 1.5) * this.hwDprScale)
         : dpr;
+    this.lastViewportW = width;
+    this.lastViewportH = height;
+    this.lastEffectiveDpr = effectiveDpr;
     this.renderer.setPixelRatio(effectiveDpr);
     // Squad Law 1: always pass false so CSS width:100%/height:100% never stretches
     this.renderer.setSize(width, height, false);
+    if (this.postProcessor) {
+      this.postProcessor.setPixelRatio(effectiveDpr);
+      this.postProcessor.setSize(width, height);
+    }
     this.invalidateShadows();
 
     this.camera.aspect = width / height;
@@ -407,6 +436,60 @@ export class StudioStageRuntime {
     );
   }
 
+  private async initLazyDiscreteBloom(): Promise<void> {
+    if (
+      this.isDisposed ||
+      this.postProcessorDisabled ||
+      this.activeTier !== 'high-gpu' ||
+      this.isIntegratedHardwareGpu()
+    ) {
+      return;
+    }
+    try {
+      const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] =
+        await Promise.all([
+          import('three/examples/jsm/postprocessing/EffectComposer.js'),
+          import('three/examples/jsm/postprocessing/RenderPass.js'),
+          import('three/examples/jsm/postprocessing/UnrealBloomPass.js'),
+          import('three/examples/jsm/postprocessing/OutputPass.js'),
+        ]);
+      if (this.isDisposed || this.postProcessorDisabled) return;
+
+      const composer = new EffectComposer(this.renderer);
+      composer.setPixelRatio(this.lastEffectiveDpr);
+      composer.setSize(this.lastViewportW, this.lastViewportH);
+
+      const renderPass = new RenderPass(this.scene, this.camera);
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(this.lastViewportW, this.lastViewportH),
+        0.24,
+        0.34,
+        0.92,
+      );
+      const outputPass = new OutputPass();
+
+      composer.addPass(renderPass);
+      composer.addPass(bloomPass);
+      composer.addPass(outputPass);
+
+      this.postProcessor = {
+        render: () => composer.render(),
+        setSize: (w, h) => {
+          composer.setSize(w, h);
+          bloomPass.resolution.set(w, h);
+        },
+        setPixelRatio: (dpr) => composer.setPixelRatio(dpr),
+        dispose: () => {
+          bloomPass.dispose();
+          outputPass.dispose();
+          composer.dispose();
+        },
+      };
+    } catch {
+      this.postProcessor = null;
+    }
+  }
+
   private readonly handleModalPause = (ev: Event): void => {
     const paused = Boolean((ev as CustomEvent<{ paused?: boolean }>).detail?.paused);
     if (paused === this.isModalPaused) return;
@@ -419,10 +502,10 @@ export class StudioStageRuntime {
   private stepDownHardwareQuality(): void {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
-    const selfAny = this as unknown as { postProcessor?: { dispose(): void } | null };
-    if (selfAny.postProcessor) {
-      selfAny.postProcessor.dispose();
-      selfAny.postProcessor = null;
+    this.postProcessorDisabled = true;
+    if (this.postProcessor) {
+      this.postProcessor.dispose();
+      this.postProcessor = null;
       return;
     }
     const nextScale = this.hwDprScale > 0.86 ? 0.85 : this.hwDprScale > 0.73 ? 0.72 : this.hwDprScale;
@@ -548,7 +631,11 @@ export class StudioStageRuntime {
 
     // Rule 3: Measure actual CPU render work around renderer.render()
     const t0 = performance.now();
-    this.renderer.render(this.scene, this.camera);
+    if (this.postProcessor) {
+      this.postProcessor.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
     const cpuWorkMs = Math.max(0.2, performance.now() - t0);
 
     // WebGL2 fenceSync on balanced-swiftshader prevents command queue backlog
@@ -630,6 +717,12 @@ export class StudioStageRuntime {
     this.resizeObserver = null;
     this.intersectionObserver?.disconnect();
     this.intersectionObserver = null;
+
+    this.postProcessorDisabled = true;
+    if (this.postProcessor) {
+      this.postProcessor.dispose();
+      this.postProcessor = null;
+    }
 
     this.registry.disposeAll();
 

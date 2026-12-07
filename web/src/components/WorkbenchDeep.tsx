@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { startTransition, useDeferredValue, useMemo, useState } from 'react';
 import {
   DEFAULT_SAFE_CAPABILITIES,
   DEFAULT_TENANTS,
@@ -90,33 +90,52 @@ export default function WorkbenchDeep({
   const [exportTab, setExportTab] = useState<'wit' | 'toml' | 'json'>('wit');
   const [copied, setCopied] = useState(false);
 
+  const deferredInitialPages = useDeferredValue(initialPages);
+  const deferredMaxPages = useDeferredValue(maxPages);
+  const deferredGrowDelta = useDeferredValue(growDelta);
+  const deferredFuelLimit = useDeferredValue(fuelLimit);
+  const deferredEpochQuantumUs = useDeferredValue(epochQuantumUs);
+  const deferredCapabilities = useDeferredValue(requestedCapabilities);
+  const deferredBenchTenants = useDeferredValue(benchTenants);
+  const deferredBenchModuleKiB = useDeferredValue(benchModuleKiB);
+  const deferredSnapshotEnabled = useDeferredValue(snapshotEnabled);
+  const deferredNamespace = useDeferredValue(namespace);
+
   const growCheck = useMemo(
-    () => growMemory(initialPages, growDelta, maxPages),
-    [initialPages, growDelta, maxPages],
+    () => growMemory(deferredInitialPages, deferredGrowDelta, deferredMaxPages),
+    [deferredInitialPages, deferredGrowDelta, deferredMaxPages],
   );
 
   const bitmap = useMemo(
-    () => computeCapabilityBitmap(requestedCapabilities),
-    [requestedCapabilities],
+    () => computeCapabilityBitmap(deferredCapabilities),
+    [deferredCapabilities],
   );
 
   const benchmark = useMemo(
-    () => runColdStartBenchmark(benchTenants, benchModuleKiB, snapshotEnabled),
-    [benchTenants, benchModuleKiB, snapshotEnabled],
+    () => runColdStartBenchmark(deferredBenchTenants, deferredBenchModuleKiB, deferredSnapshotEnabled),
+    [deferredBenchTenants, deferredBenchModuleKiB, deferredSnapshotEnabled],
   );
 
   const exported = useMemo(
     () =>
       exportWitConfig({
         tenantId,
-        packageNamespace: namespace,
-        fuelLimit,
-        epochQuantumUs,
-        initialPages,
-        maxPages,
-        requestedCapabilities,
+        packageNamespace: deferredNamespace,
+        fuelLimit: deferredFuelLimit,
+        epochQuantumUs: deferredEpochQuantumUs,
+        initialPages: deferredInitialPages,
+        maxPages: deferredMaxPages,
+        requestedCapabilities: deferredCapabilities,
       }),
-    [tenantId, namespace, fuelLimit, epochQuantumUs, initialPages, maxPages, requestedCapabilities],
+    [
+      tenantId,
+      deferredNamespace,
+      deferredFuelLimit,
+      deferredEpochQuantumUs,
+      deferredInitialPages,
+      deferredMaxPages,
+      deferredCapabilities,
+    ],
   );
 
   const jsonPolicySource = useMemo(
@@ -138,14 +157,14 @@ export default function WorkbenchDeep({
           },
           memory: {
             pageSizeBytes: WASM_CONSTANTS.pageSizeBytes,
-            initialPages,
-            maxPages,
+            initialPages: deferredInitialPages,
+            maxPages: deferredMaxPages,
             guardPageProtection: 'PROT_NONE',
             crossTenantLeakedBytes: 0,
           },
           fuel: {
-            fuelLimit,
-            epochQuantumUs,
+            fuelLimit: deferredFuelLimit,
+            epochQuantumUs: deferredEpochQuantumUs,
             deterministicPreemption: true,
           },
           grantedImports: exported.activeImports,
@@ -155,7 +174,15 @@ export default function WorkbenchDeep({
         null,
         2,
       ),
-    [exported, policy, bitmap, initialPages, maxPages, fuelLimit, epochQuantumUs],
+    [
+      exported,
+      policy,
+      bitmap,
+      deferredInitialPages,
+      deferredMaxPages,
+      deferredFuelLimit,
+      deferredEpochQuantumUs,
+    ],
   );
 
   const activeSource =
@@ -194,11 +221,13 @@ export default function WorkbenchDeep({
   const requestedSet = new Set(requestedCapabilities.map((c) => c.toLowerCase()));
   const toggleInterface = (interfaceId: string) => {
     const key = interfaceId.toLowerCase();
-    if (requestedSet.has(key)) {
-      onCapabilitiesChange(requestedCapabilities.filter((c) => c.toLowerCase() !== key));
-    } else {
-      onCapabilitiesChange([...requestedCapabilities, interfaceId]);
-    }
+    startTransition(() => {
+      if (requestedSet.has(key)) {
+        onCapabilitiesChange(requestedCapabilities.filter((c) => c.toLowerCase() !== key));
+      } else {
+        onCapabilitiesChange([...requestedCapabilities, interfaceId]);
+      }
+    });
   };
 
   // Fuel Chart SVG Geometry
@@ -270,7 +299,7 @@ export default function WorkbenchDeep({
             role="tab"
             aria-selected={activePanel === 'fuel'}
             className={`wb-tab-btn ${activePanel === 'fuel' ? 'active' : ''}`}
-            onClick={() => onPanelChange('fuel')}
+            onClick={() => startTransition(() => onPanelChange('fuel'))}
           >
             01 · {t.workbench.panelFuel}
           </button>
@@ -279,7 +308,7 @@ export default function WorkbenchDeep({
             role="tab"
             aria-selected={activePanel === 'wit'}
             className={`wb-tab-btn ${activePanel === 'wit' ? 'active' : ''}`}
-            onClick={() => onPanelChange('wit')}
+            onClick={() => startTransition(() => onPanelChange('wit'))}
           >
             02 · {t.workbench.panelWit}
           </button>
@@ -288,7 +317,7 @@ export default function WorkbenchDeep({
             role="tab"
             aria-selected={activePanel === 'coldstart'}
             className={`wb-tab-btn ${activePanel === 'coldstart' ? 'active' : ''}`}
-            onClick={() => onPanelChange('coldstart')}
+            onClick={() => startTransition(() => onPanelChange('coldstart'))}
           >
             03 · {t.workbench.panelColdStart}
           </button>
@@ -297,7 +326,7 @@ export default function WorkbenchDeep({
             role="tab"
             aria-selected={activePanel === 'export'}
             className={`wb-tab-btn ${activePanel === 'export' ? 'active' : ''}`}
-            onClick={() => onPanelChange('export')}
+            onClick={() => startTransition(() => onPanelChange('export'))}
           >
             04 · {t.workbench.panelExport}
           </button>
